@@ -1,12 +1,13 @@
-const API_ROOT = '/api/v1';
-
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, kind = 'server') {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.kind = kind;
   }
 }
+
+const API_ROOT = '/api/v1';
 
 async function request(path, options = {}) {
   let response;
@@ -17,18 +18,36 @@ async function request(path, options = {}) {
       headers: { Accept: 'application/json', ...options.headers },
     });
   } catch {
-    throw new ApiError('Dashboard API is unavailable. Sign-in and live server data require the KIRTI backend.', 0);
+    throw new ApiError(
+      'Dashboard API is unavailable. Check the KIRTI backend connection and try again.',
+      0,
+      'network',
+    );
   }
 
   if (!response.ok) {
-    const messages = {
-      401: 'Sign in with Discord to continue.',
-      403: 'You do not have permission to access this resource.',
-      404: 'This dashboard API endpoint is not available yet.',
-    };
-    throw new ApiError(messages[response.status] ?? `Dashboard API returned HTTP ${response.status}.`, response.status);
+    if (response.status === 401) {
+      throw new ApiError('Authentication is required. Sign in with Discord to continue.', 401, 'unauthenticated');
+    }
+    if (response.status === 404) {
+      throw new ApiError('This dashboard API endpoint is not available yet.', 404, 'missing');
+    }
+    if (response.status === 403) {
+      throw new ApiError('You do not have permission to access this resource.', 403, 'forbidden');
+    }
+    if (response.status >= 500) {
+      throw new ApiError(`The KIRTI backend returned HTTP ${response.status}. Please try again later.`, response.status, 'server');
+    }
+    throw new ApiError(`The dashboard API returned HTTP ${response.status}.`, response.status, 'server');
   }
+
   if (response.status === 204) return null;
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new ApiError('The dashboard API returned an unexpected response format.', response.status, 'server');
+  }
+
   return response.json();
 }
 
@@ -37,7 +56,6 @@ export const api = Object.freeze({
   getServers: () => request('/servers'),
   getOverview: (guildId) => request(`/servers/${encodeURIComponent(guildId)}/overview`),
   beginDiscordLogin() {
-    // OAuth credentials and the authorization-code exchange belong on the backend only.
     window.location.assign(`${API_ROOT}/auth/discord`);
   },
 });
