@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { Client, GatewayIntentBits } from 'discord.js';
 import { loadCommands } from './handlers/commandHandler.js';
+import { loadPrefixCommands } from './handlers/prefixCommandHandler.js';
 import { loadEvents } from './handlers/eventHandler.js';
 
 const token = process.env.DISCORD_TOKEN;
@@ -9,12 +10,20 @@ if (!token) {
   process.exit(1);
 }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+// MessageContent is a privileged intent. Enable it for the bot in the Discord Developer Portal.
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+});
 
 try {
   const commandCount = await loadCommands(client);
+  const prefixCommandCount = await loadPrefixCommands(client);
   const eventCount = await loadEvents(client);
-  console.info(`[KIRTI] Loaded ${commandCount} command(s) and ${eventCount} event(s).`);
+  console.info(`[KIRTI] Loaded ${commandCount} slash command(s), ${prefixCommandCount} prefix command(s), and ${eventCount} event(s).`);
   await client.login(token);
 } catch (error) {
   console.error('[KIRTI] Startup failed:', error);
