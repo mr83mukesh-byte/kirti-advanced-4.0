@@ -1,25 +1,60 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadCommands } from '../src/handlers/commandHandler.js';
+import { loadCommands, getCommandPayload } from '../src/handlers/commandHandler.js';
 import { dispatchPrefixCommand, loadPrefixCommands } from '../src/handlers/prefixCommandHandler.js';
 
-const client = { ws: { ping: 38 }, uptime: 65_000, guilds: { cache: new Map() }, user: { tag: 'KIRTI#0000', displayAvatarURL: () => 'https://example.invalid/avatar.png' } };
+const EXPECTED_COMMAND_NAMES = [
+  'avatar', 'botinfo', 'embed', 'help', 'invite', 'ping',
+  'poll', 'say', 'serverinfo', 'uptime', 'userid', 'userinfo',
+];
 
-test('loads the initial slash command batch without duplicate names', async () => {
-  assert.equal(await loadCommands(client), 12);
-  assert.deepEqual([...client.commands.keys()].sort(), ['avatar', 'botinfo', 'embed', 'help', 'invite', 'ping', 'poll', 'say', 'serverinfo', 'uptime', 'userid', 'userinfo']);
+const client = {
+  ws: { ping: 38 },
+  uptime: 65_000,
+  guilds: { cache: new Map() },
+  user: { tag: 'KIRTI#0000', displayAvatarURL: () => 'https://example.invalid/avatar.png' },
+};
+
+test('loads all 12 slash modules with unique valid names and execute functions', async () => {
+  assert.equal(await loadCommands(client), EXPECTED_COMMAND_NAMES.length);
+  assert.deepEqual([...client.commands.keys()].sort(), EXPECTED_COMMAND_NAMES);
+  for (const [name, command] of client.commands) {
+    assert.equal(typeof command.execute, 'function', `${name} exports execute()`);
+    assert.equal(command.data.toJSON().name, name, `${name} builder serializes with its registered name`);
+  }
 });
 
-test('loads the initial prefix command set without duplicate names', async () => {
-  assert.equal(await loadPrefixCommands(client), 12);
-  assert.deepEqual([...client.prefixCommands.keys()].sort(), ['avatar', 'botinfo', 'embed', 'help', 'invite', 'ping', 'poll', 'say', 'serverinfo', 'uptime', 'userid', 'userinfo']);
+test('serializes the complete 12-command slash deployment payload without deploying it', async () => {
+  const payload = await getCommandPayload();
+  assert.equal(payload.length, EXPECTED_COMMAND_NAMES.length);
+  assert.deepEqual(payload.map(({ name }) => name).sort(), EXPECTED_COMMAND_NAMES);
+  assert.equal(new Set(payload.map(({ name }) => name)).size, EXPECTED_COMMAND_NAMES.length);
+  for (const command of payload) {
+    assert.equal(typeof command.description, 'string');
+    assert.ok(command.description.length > 0);
+  }
+});
+
+test('loads all 12 prefix modules with required metadata and unique names', async () => {
+  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length);
+  assert.deepEqual([...client.prefixCommands.keys()].sort(), EXPECTED_COMMAND_NAMES);
+  for (const [name, command] of client.prefixCommands) {
+    assert.equal(command.name, name);
+    assert.equal(typeof command.description, 'string');
+    assert.ok(command.description.length > 0);
+    assert.equal(typeof command.category, 'string');
+    assert.ok(command.category.length > 0);
+    assert.equal(typeof command.execute, 'function');
+  }
 });
 
 test('prefix dispatcher ignores non-prefix messages and invokes +ping', async () => {
   const replies = [];
   const message = {
     guild: { members: { me: { permissions: { has: () => true } } } },
-    author: { bot: false }, content: '+ping', member: { permissions: { has: () => true } },
+    author: { bot: false },
+    content: '+ping',
+    member: { permissions: { has: () => true } },
     channel: { permissionsFor: () => ({ has: () => true }) },
     reply: async (payload) => replies.push(payload),
   };
@@ -34,7 +69,9 @@ test('prefix dispatcher enforces configured user permissions', async () => {
   const replies = [];
   const message = {
     guild: { members: { me: { permissions: { has: () => true } } } },
-    author: { bot: false }, content: '+say hello', member: { permissions: { has: () => false } },
+    author: { bot: false },
+    content: '+say hello',
+    member: { permissions: { has: () => false } },
     channel: { permissionsFor: () => ({ has: () => true }), send: async () => { throw new Error('must not send'); } },
     reply: async (payload) => replies.push(payload),
   };
