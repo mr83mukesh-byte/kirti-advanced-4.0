@@ -22,9 +22,19 @@ const PRESETS = Object.freeze({
   sexual_content: AutoModerationRuleKeywordPresetType.SexualContent,
   slurs: AutoModerationRuleKeywordPresetType.Slurs,
 });
-const PRESET_MASK = Object.values(PRESETS).reduce((mask, preset) => mask | preset, 0);
 const SETUP_RULES = [
-  { name: 'KIRTI Recommended Content Filter', triggerType: TRIGGERS.keyword_preset, triggerMetadata: { presets: PRESET_MASK, allowList: [] } },
+  {
+    name: 'KIRTI Recommended Content Filter',
+    triggerType: TRIGGERS.keyword_preset,
+    triggerMetadata: {
+      presets: [
+        AutoModerationRuleKeywordPresetType.Profanity,
+        AutoModerationRuleKeywordPresetType.SexualContent,
+        AutoModerationRuleKeywordPresetType.Slurs,
+      ],
+      allowList: [],
+    },
+  },
   { name: 'KIRTI Recommended Spam Filter', triggerType: TRIGGERS.spam, triggerMetadata: {} },
 ];
 
@@ -44,7 +54,7 @@ function validateRuleName(name) {
 }
 function validateAlertChannel(channelId) {
   if (channelId == null || channelId === '') return null;
-  if (!ALERT_CHANNEL_ID.test(String(channelId))) throw userError('Provide a valid Discord channel ID for the alert channel.');
+  if (!ALERT_CHANNEL_ID.test(String(channelId))) throw userError('Provide a valid numeric Discord channel ID for the alert channel. Channel mentions are not supported.');
   return String(channelId);
 }
 function makeActions(alertChannelId) {
@@ -90,7 +100,7 @@ function buildRuleOptions(input) {
     if (!values.length || values.some((value) => value === undefined)) {
       throw userError('Choose one or more presets: profanity, sexual_content, slurs.');
     }
-    options.triggerMetadata = { presets: values.reduce((mask, preset) => mask | preset, 0), allowList: [] };
+    options.triggerMetadata = { presets: values, allowList: [] };
   }
   if (triggerKey === 'mention_spam') {
     const limit = Number(input.mentionLimit);
@@ -228,9 +238,11 @@ export async function executePrefixAutoMod(message, args) {
       else if (trigger === 'mention_spam') input.mentionLimit = values.trim();
       else if (trigger === 'spam' && values.trim()) throw userError('Spam trigger does not take keyword values.');
       if (!input.name) throw userError('Usage: `+automod add <keyword|spam|keyword_preset|mention_spam> <rule name> | <keywords, presets, or mention limit>`.');
-    } else if (action === 'setup') input.alertChannelId = rest[0] ?? null;
-    else if (['remove', 'enable', 'disable'].includes(action)) input.rule = rest.join(' ').trim();
-    else if (action !== 'status' && action !== 'rules') throw userError('Use `+automod`, `setup`, `rules`, `add`, `remove`, `enable`, or `disable`.');
+    } else if (action === 'setup') {
+      input.alertChannelId = rest[0] ?? null;
+      if (input.alertChannelId) validateAlertChannel(input.alertChannelId);
+    } else if (['remove', 'enable', 'disable'].includes(action)) input.rule = rest.join(' ').trim();
+    else if (action !== 'status' && action !== 'rules') throw userError('Use `+automod status`, `+automod setup [numeric alert-channel-id]`, `+automod rules`, `+automod add ...`, `+automod remove <id|name>`, `+automod enable <id|name>`, or `+automod disable <id|name>`. Channel mentions are not supported.');
     const response = await executeAction(action, message, input);
     await message.reply(response);
   } catch (error) {
