@@ -1,0 +1,7 @@
+import { ShieldAlert, ListChecks, Plus, ToggleRight } from 'lucide-react';
+import Notice from '../components/Notice.jsx';
+
+const capabilities = ['Review native Discord AutoMod rules', 'Create keyword, spam, preset, and mention-spam rules', 'Enable, disable, or remove a rule'];
+export default function AutoMod() {
+  return <div className="page-stack"><Notice tone="muted" title="Dashboard integration is UI-only" message="KIRTI’s Discord AutoMod commands use the native Discord API. This dashboard page is not wired to those commands or a backend API, so no rule changes are made here." /><section className="section-card automod-intro"><span className="large-feature-icon"><ShieldAlert size={25} /></span><div><p className="eyebrow">NATIVE DISCORD AUTOMOD</p><h2>Keep conversations healthy.</h2><p>Existing bot commands are the current functional control surface. A secure backend integration is required before dashboard actions can be enabled.</p></div></section><div className="feature-grid">{capabilities.map((item, index) => { const Icon = [ListChecks, Plus, ToggleRight][index]; return <article className="feature-card" key={item}><span className="feature-icon"><Icon size={19} /></span><h3>{item}</h3><span className="coming-soon">Planned · not connected</span></article>; })}</div><div className="command-hint"><code>+automod rules</code><span>View rules in Discord while dashboard API work is pending.</span></div></div>;
+}
