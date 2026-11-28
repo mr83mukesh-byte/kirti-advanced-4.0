@@ -1,4 +1,3 @@
-import { PermissionFlagsBits } from 'discord.js';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
