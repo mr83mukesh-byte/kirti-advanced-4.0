@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { executeAutoMod } from '../../moderation/automod.js';
 
 export const category = 'Moderation';
@@ -10,7 +10,8 @@ export const data = new SlashCommandBuilder()
   .setDescription('Manage Discord native AutoMod rules.')
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
   .addSubcommand((subcommand) => subcommand.setName('status').setDescription('Show AutoMod status and available options.'))
-  .addSubcommand((subcommand) => subcommand.setName('setup').setDescription('Create recommended native AutoMod rules.').addChannelOption((option) => option.setName('alert_channel').setDescription('Optional channel for rule alert messages')))
+  .addSubcommand((subcommand) => subcommand.setName('setup').setDescription('Create recommended native AutoMod rules.')
+    .addChannelOption((option) => option.setName('alert_channel').setDescription('Optional text or announcement channel for rule alerts').addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)))
   .addSubcommand((subcommand) => subcommand.setName('rules').setDescription('List existing native AutoMod rules.'))
   .addSubcommand((subcommand) => subcommand.setName('add').setDescription('Create a native AutoMod rule.')
     .addStringOption((option) => option.setName('name').setDescription('Unique rule name').setRequired(true).setMaxLength(100))
@@ -19,7 +20,7 @@ export const data = new SlashCommandBuilder()
     .addStringOption((option) => option.setName('keywords').setDescription('Comma-separated phrases, required for keyword triggers').setMaxLength(6000))
     .addStringOption((option) => option.setName('presets').setDescription('Comma-separated presets: profanity, sexual_content, slurs').setMaxLength(100))
     .addIntegerOption((option) => option.setName('mention_limit').setDescription('Mention threshold, required for mention spam').setMinValue(1).setMaxValue(50))
-    .addChannelOption((option) => option.setName('alert_channel').setDescription('Optional channel for rule alert messages')))
+    .addChannelOption((option) => option.setName('alert_channel').setDescription('Optional text or announcement channel for rule alerts').addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)))
   .addSubcommand((subcommand) => subcommand.setName('remove').setDescription('Delete a native AutoMod rule by ID or exact name.').addStringOption((option) => option.setName('rule').setDescription('Rule ID or exact name').setRequired(true).setMaxLength(100)))
   .addSubcommand((subcommand) => subcommand.setName('enable').setDescription('Enable a native AutoMod rule.').addStringOption((option) => option.setName('rule').setDescription('Rule ID or exact name').setRequired(true).setMaxLength(100)))
   .addSubcommand((subcommand) => subcommand.setName('disable').setDescription('Disable a native AutoMod rule.').addStringOption((option) => option.setName('rule').setDescription('Rule ID or exact name').setRequired(true).setMaxLength(100)));
