@@ -1,7 +1,26 @@
 import { MessageFlags } from 'discord.js';
+import { handleTicketButton } from '../features/tickets.js';
+import { handleReactionRoleButton } from '../features/serverManagement.js';
+import { handleGiveawayButton, handleSuggestionButton } from '../features/community.js';
 
 export const name = 'interactionCreate';
 export async function execute(client, interaction) {
+  if (interaction.isButton() && interaction.customId.startsWith('kirti:ticket:')) {
+    await handleTicketButton(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith('kirti:role:')) {
+    await handleReactionRoleButton(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith('kirti:suggestion:')) {
+    await handleSuggestionButton(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith('kirti:giveaway:')) {
+    await handleGiveawayButton(interaction);
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
   const command = client.commands?.get(interaction.commandName);
   if (!command) {
@@ -24,7 +43,7 @@ export async function execute(client, interaction) {
   }
   try { await command.execute(interaction, client); }
   catch (error) {
-    console.error(`[KIRTI] Command /${interaction.commandName} failed:`, error);
+    console.error('[KIRTI] Command /' + interaction.commandName + ' failed:', error);
     const response = { content: 'The command failed unexpectedly. Please try again later.', flags: MessageFlags.Ephemeral };
     if (interaction.deferred || interaction.replied) await interaction.followUp(response);
     else await interaction.reply(response);

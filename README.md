@@ -1,11 +1,13 @@
 # KIRTI
 
-A modular Discord bot foundation built with Node.js, JavaScript, and discord.js v14. Command modules are discovered recursively under `src/commands`; each command remains a separate file.
+KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 1,052 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
 - Node.js 20 or newer
-- A Discord application and bot, with its token kept private
+- A Discord application and bot
+- Enable the Gateway intents actually used by the deployment: Server Members, Message Content, and Message Reactions (Message Content and Server Members are privileged intents)
+- A private bot token and OAuth2 client credentials
 
 ## Setup
 
@@ -14,36 +16,110 @@ npm install
 cp .env.example .env
 ```
 
-Set `DISCORD_TOKEN` and `DISCORD_CLIENT_ID` in `.env`. For guild-scoped development registration, set `DISCORD_GUILD_ID` to your test server ID. Keep `.env` local; it is ignored by Git.
+Configure `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`. Dashboard use also requires `DISCORD_CLIENT_SECRET`, `DASHBOARD_REDIRECT_URI`, `DASHBOARD_TOKEN_ENCRYPTION_KEY` (64 hexadecimal characters), and the correct `DASHBOARD_ORIGIN` for the public dashboard origin. Keep secrets in the server environment; never commit `.env`.
 
-## Start the bot
+## Run
 
 ```sh
 npm start
 ```
 
-The startup process loads command modules from `src/commands`, loads event modules from `src/events`, and then logs in. Slash commands require the `applications.commands` OAuth2 scope and must be registered before they appear in Discord.
+The bot loads slash modules recursively from `src/commands`, prefix modules from `src/prefixCommands`, and event listeners from `src/events`. Prefix is `+` by default and can be changed per server with `/server prefix` or `+server prefix`.
 
-## Deploy slash commands
+## Feature overview
+
+- **Moderation:** ban, kick, timeout, purge, persistent warnings, role management, slowmode, Discord native AutoMod, and per-server moderation action logs that use the configured logging channel and event toggle.
+- **Security (Batch 8):** configurable anti-spam, anti-link and anti-invite deletion; join-burst raid alerts; account-age alerts; staff alert channel; and opt-in automatic raid quarantine. Configure a restricted role with `/security quarantine-role`, then enable `/security raid-quarantine enabled:true`. KIRTI assigns that role to eligible members joining during a detected burst; it does not ban or kick them. Configure channel permission overwrites so the quarantine role is actually restricted. The feature is off by default and skips the server owner, bot, administrators, and members at or above KIRTI's role. Staff should review false positives.
+- **Tickets (Batch 11):** private ticket channels, staff role access, optional category, panel button, close button, and text transcripts. Transcript export fetches up to the latest 1,000 messages.
+- **Server management (Batch 12):** reaction-role buttons, autorole, custom prefix commands, configurable prefix, scheduled announcements, nickname changes, and member role updates.
+- **Leveling (Batch 13):** message XP with a cooldown, configurable XP multiplier, profiles, top-10 leaderboard, level-up messages, and role rewards.
+- **Community (Batch 14):** giveaways with automatic end and random winner, suggestion submission and staff review, polls, starboard, birthday announcements, and coinflip/dice/8-ball/choice games.
+- **Economy:** 300 distinct `+eco-*` prefix commands. Core features include wallet/bank, timed rewards, member transfers, shop/inventory, transaction history, and leaderboards. Purchases, sales, transfers, bank moves, reward claims, and activity cooldowns use SQLite transactions. The remaining themed job/farm/mine/fish/craft/gather/service/explore/quest commands currently award virtual coins through one shared 120-second activity cooldown; they do not yet simulate separate resource inventories or quest progress. Coins have no real-money value; staff grants require Manage Server.
+- **Existing utilities:** help, user/server information, avatar, bot status, embeds, invite, say, and polls.
+
+## Commands
+
+Each feature command has slash and prefix variants where supported. Examples:
+
+- `/security status` · `/security quarantine-role` · `/security raid-quarantine` · `+security status`
+- `/ticket setup` · `+ticket setup`
+- `/server config` · `+server config`
+- `/level profile` · `+level profile`
+- `/giveaway start` · `+giveaway start`
+- `/suggestion submit` · `+suggestion submit`
+- `/birthday set` · `+birthday set`
+- `/starboard setup` · `+starboard setup`
+- `/fun coinflip` · `+fun coinflip`
+
+See the command modules for all subcommands and options. Slash and prefix command modules are maintained separately; permission declarations and runtime checks must be kept aligned.
+
+## Register slash commands
 
 ```sh
 npm run deploy:commands
 ```
 
-When `DISCORD_GUILD_ID` is set, deployment replaces that application's command set in that guild. Otherwise, it replaces the application's global command set, which may take time to propagate. Discord limits registered application commands; this bot loads its internal modules independently and does not attempt to register thousands of commands at once.
+Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration. Do not register commands until the bot is configured and tested in a development server.
 
-The deploy script refuses to submit an empty command list unless `ALLOW_EMPTY_COMMAND_DEPLOY=true` is explicitly set. This guard helps avoid unintentionally removing all registered commands. Deploy after adding or changing command modules.
+## Dashboard
 
-## Adding command modules
+The React + Vite frontend is in `dashboard/`; the Express API is in `dashboard/server/index.js`.
 
-Create a `.js` file anywhere under `src/commands/` and export a `SlashCommandBuilder` as `data` and an async `execute(interaction, client)` function. The handler rejects malformed modules and duplicate slash command names.
+```sh
+cd dashboard
+npm install
+npm run dev
+```
 
-No command modules are included in this foundation. Add and test them in small batches, with appropriate Discord permissions and option validation.
+Run the API separately from the repository root with `npm run dashboard:api`. Put the API behind a same-origin reverse proxy and set `DASHBOARD_ORIGIN` to the exact browser origin. The backend uses OAuth2 authorization-code flow with PKCE, HttpOnly session cookies, encrypted stored OAuth tokens, server-side guild permission checks, and origin validation for state-changing API routes.
 
-## Events and permissions
+## Tests and release checks
 
-Event modules under `src/events/` export `name` and `execute(client, ...args)`; export `once = true` for one-time events. The included `interactionCreate` listener dispatches chat-input commands and handles command errors. Individual commands must declare and enforce their own required user and bot permissions; the foundation does not grant permissions automatically.
+```sh
+npm test
+cd dashboard
+npm install
+npm run build
+```
 
-## Current scope
+GitHub Actions runs the Node test suite and dashboard production build on pushes and pull requests. A successful file update is not a substitute for passing CI or a live test-server check.
 
-This foundation provides startup, recursive module loading, slash-command deployment, and basic error reporting. SQLite persistence, prefix commands, moderation features, dashboard/API, and feature-specific logging are not implemented yet. Do not treat the bot as production-ready until command behavior, permissions, operational logging, and persistence have been implemented and tested.
+## Operational notes
+
+- Do not expose the bot token or OAuth client secret to browser code.
+- Moderation actions enforce Discord permissions and role hierarchy; KIRTI's highest role must be above the target.
+- Ticket creation requires Manage Channels for KIRTI; ticket role/category/channel settings must be configured first.
+- Autorole and role rewards require Manage Roles and KIRTI's highest role above the configured role.
+- Purge skips messages older than Discord's 14-day bulk-delete limit.
+- Message logging records metadata only, not message content.
+- XP is awarded for non-command messages and is subject to a per-member cooldown.
+- Scheduled announcement times and birthday announcements use the bot host's UTC clock.
+- Anti-Nuke monitors selected destructive audit-log actions. Routine role and channel-permission edits are intentionally excluded to reduce false positives; it is not complete protection against every takeover technique. Detection windows are in memory and reset when the bot restarts. Keep Discord audit-log access, role hierarchy, backups, and staff review in place.
+- This branch has not been merged or deployed by these repository edits.
+
+
+## Command totals
+
+- Prefix command definitions: **1,052**
+- Top-level slash command definitions: **43**
+- Slash actions including subcommands: **155+**
+- Total loaded top-level command definitions: **1,095**
+
+These are command definitions, not 1,087 separate feature engines. The 600 AI commands share one provider-backed handler.
+
+## AI Assistant (600 prefix commands)
+
+KIRTI includes 600 focused AI assistant commands across 30 areas, including study, maths, science, writing, coding, Discord, gaming, Roblox, Blox Fruits, productivity, research, and cybersecurity. Each area includes 20 task commands such as explain, summarize, simplify, draft, rewrite, quiz, plan, troubleshoot, and feedback.
+
+Examples:
+- `+ai-assistant-help` — setup and usage.
+- `+ai-assistant-status` — check whether the provider is configured.
+- `+ai-study-explain photosynthesis` — explain a study topic.
+- `+ai-writing-proofread [your text]` — proofread supplied text.
+- `+ai-blox-fruits-plan [your goal]` — create a game progression plan.
+
+### Configure the provider
+
+Set `AI_API_KEY` and `AI_MODEL` in the bot's private environment. Optionally set `AI_API_URL` to an OpenAI-compatible API base URL (default: `https://api.openai.com/v1`). Restart KIRTI after changing environment variables. Never commit real API keys.
+
+The commands call the configured provider; they are not 600 separate AI models. Prompts and responses are not stored by KIRTI. The configured provider processes the submitted prompt, so users should not send passwords, tokens, or sensitive personal information. Requests are limited to 1,600 input characters, 800 output tokens, and one request per user every 8 seconds. These commands are prefix commands, not 600 Discord slash commands.

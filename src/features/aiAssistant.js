@@ -11,9 +11,9 @@ function endpointFrom(value) {
   if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
     throw new Error('AI_API_URL must use HTTPS.');
   }
-  return url.pathname.replace(/\\/$/, '').endsWith('/chat/completions')
+  return url.pathname.replace(/\/$/, '').endsWith('/chat/completions')
     ? url.toString()
-    : new URL(`${url.pathname.replace(/\\/$/, '')}/chat/completions`, url.origin).toString();
+    : new URL(`${url.pathname.replace(/\/$/, '')}/chat/completions`, url.origin).toString();
 }
 
 export async function requestAiAssistant({ domain, task, prompt, fetchImpl = fetch, env = process.env }) {

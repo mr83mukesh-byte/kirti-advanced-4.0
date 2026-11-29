@@ -13,6 +13,9 @@ if (!token || !clientId) {
 
 try {
   const commands = await getCommandPayload();
+  if (commands.length > 100) {
+    throw new Error(`Discord permits at most 100 global or guild chat-input commands; found ${commands.length}. Group more actions into subcommands before deploying.`);
+  }
   if (commands.length === 0 && process.env.ALLOW_EMPTY_COMMAND_DEPLOY !== 'true') {
     throw new Error('No commands were found. Refusing to replace registered commands with an empty set.');
   }

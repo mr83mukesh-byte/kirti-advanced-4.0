@@ -1,0 +1,31 @@
+name: KIRTI CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install bot dependencies
+        run: npm install
+      - name: Syntax-check JavaScript files
+        run: find src tests dashboard/server -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run automated tests
+        run: npm test
+      - name: Install dashboard dependencies
+        working-directory: dashboard
+        run: npm install
+      - name: Build dashboard
+        working-directory: dashboard
+        run: npm run build

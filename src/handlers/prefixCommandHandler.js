@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { serverFeatureStore } from '../database/serverFeatures.js';
 
 async function findJavaScriptFiles(directory) {
   let entries;
@@ -23,21 +24,25 @@ export async function loadPrefixCommands(client, commandsDirectory = path.resolv
   for (const file of await findJavaScriptFiles(commandsDirectory)) {
     const url = pathToFileURL(file);
     url.searchParams.set('load', `${Date.now()}-${Math.random()}`);
-    const command = await import(url.href);
-    if (typeof command.name !== 'string' || !COMMAND_NAME_PATTERN.test(command.name)
-      || typeof command.description !== 'string' || typeof command.category !== 'string'
-      || typeof command.execute !== 'function') {
-      throw new TypeError(`Invalid prefix command ${file}: export valid name, description, category, and execute().`);
-    }
-    const names = [command.name, ...(command.aliases ?? [])];
-    for (const name of names) {
-      if (typeof name !== 'string' || !COMMAND_NAME_PATTERN.test(name) || commands.has(name) || aliases.has(name)) {
-        throw new Error(`Invalid or duplicate prefix command name/alias "${name}" in ${file}.`);
+    const module = await import(url.href);
+    const definitions = Array.isArray(module.commands) ? module.commands : [module];
+    if (definitions.length === 0) throw new TypeError(`Empty prefix command module ${file}.`);
+    for (const command of definitions) {
+      if (typeof command.name !== 'string' || !COMMAND_NAME_PATTERN.test(command.name)
+        || typeof command.description !== 'string' || typeof command.category !== 'string'
+        || typeof command.execute !== 'function') {
+        throw new TypeError(`Invalid prefix command in ${file}: export valid name, description, category, and execute().`);
       }
+      const names = [command.name, ...(command.aliases ?? [])];
+      for (const name of names) {
+        if (typeof name !== 'string' || !COMMAND_NAME_PATTERN.test(name) || commands.has(name) || aliases.has(name)) {
+          throw new Error(`Invalid or duplicate prefix command name/alias "${name}" in ${file}.`);
+        }
+      }
+      const definition = { ...command, file };
+      commands.set(command.name, definition);
+      for (const alias of command.aliases ?? []) aliases.set(alias, definition);
     }
-    const definition = { ...command, file };
-    commands.set(command.name, definition);
-    for (const alias of command.aliases ?? []) aliases.set(alias, definition);
   }
   client.prefixCommands = commands;
   client.prefixCommandAliases = aliases;
@@ -50,7 +55,19 @@ export async function dispatchPrefixCommand(message, client, prefix = '+') {
   if (!input) return;
   const [name, ...args] = input.split(/\s+/);
   const command = client.prefixCommands?.get(name.toLowerCase()) ?? client.prefixCommandAliases?.get(name.toLowerCase());
-  if (!command) return;
+  if (!command) {
+    try {
+      const response = serverFeatureStore.getCustom(message.guild.id, name.toLowerCase());
+      if (!response) return;
+      const rendered = response.replaceAll('{user}', '<@' + message.author.id + '>')
+        .replaceAll('{username}', message.author.username || 'Member')
+        .replaceAll('{server}', message.guild.name);
+      await message.channel.send({ content: rendered, allowedMentions: { parse: [] } });
+    } catch (error) {
+      console.error('[KIRTI] Custom command lookup failed:', error);
+    }
+    return;
+  }
 
   const userPermissions = command.userPermissions ?? [];
   const botPermissions = command.botPermissions ?? [];
