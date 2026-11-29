@@ -1,6 +1,7 @@
 import { database } from '../database/index.js';
 
 export const LOG_EVENT_TYPES = Object.freeze({
+  moderation_action: 'Moderation actions',
   member_join: 'Member joins',
   member_leave: 'Member leaves',
   message_delete: 'Message deletes (metadata only)',
