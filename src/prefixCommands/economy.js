@@ -39,7 +39,8 @@ const setCd=database.prepare('INSERT INTO economy_cooldowns(guild_id,user_id,act
 const getItems=database.prepare('SELECT item_key,quantity FROM economy_inventory WHERE guild_id=? AND user_id=? AND quantity>0 ORDER BY item_key');
 const getItem=database.prepare('SELECT quantity FROM economy_inventory WHERE guild_id=? AND user_id=? AND item_key=?');
 const setItem=database.prepare('INSERT INTO economy_inventory(guild_id,user_id,item_key,quantity) VALUES(?,?,?,?) ON CONFLICT(guild_id,user_id,item_key) DO UPDATE SET quantity=excluded.quantity');
-const top=database.prepare('SELECT user_id,wallet,bank,wallet+bank AS networth FROM economy_accounts WHERE guild_id=? ORDER BY networth DESC LIMIT 10');\nconst bottom=database.prepare('SELECT user_id,wallet,bank,wallet+bank AS networth FROM economy_accounts WHERE guild_id=? ORDER BY networth ASC LIMIT 10');
+const top=database.prepare('SELECT user_id,wallet,bank,wallet+bank AS networth FROM economy_accounts WHERE guild_id=? ORDER BY networth DESC LIMIT 10');
+const bottom=database.prepare('SELECT user_id,wallet,bank,wallet+bank AS networth FROM economy_accounts WHERE guild_id=? ORDER BY networth ASC LIMIT 10');
 const history=database.prepare('SELECT action,amount,note FROM economy_transactions WHERE guild_id=? AND user_id=? ORDER BY id DESC LIMIT 8');
 function account(g,u){ensure.run(g,u);return get.get(g,u);}
 const mutate=database.transaction((g,u,action,amount,note,fn)=>{const r=account(g,u),n=fn(r);if(!Number.isSafeInteger(n.wallet)||n.wallet<0||!Number.isSafeInteger(n.bank)||n.bank<0)throw new RangeError('Insufficient funds.');save.run(n.wallet,n.bank,n.total_earned,n.total_spent,n.daily_streak,n.last_daily_at,g,u);log.run(g,u,action,amount,note||'');return n;});
