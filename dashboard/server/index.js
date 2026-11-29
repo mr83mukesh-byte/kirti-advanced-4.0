@@ -43,7 +43,8 @@ const insertState = db.prepare('INSERT INTO dashboard_oauth_states (state_hash, 
 const takeState = db.prepare('SELECT code_verifier, expires_at FROM dashboard_oauth_states WHERE state_hash = ?');
 const deleteState = db.prepare('DELETE FROM dashboard_oauth_states WHERE state_hash = ?');
 const consumeState = db.transaction((stateHash) => {
-  const stored = consumeState(stateHash);
+  const stored = takeState.get(stateHash);
+  deleteState.run(stateHash);
   return stored;
 });
 const insertSession = db.prepare(`INSERT INTO dashboard_sessions
@@ -189,8 +190,7 @@ app.get('/api/v1/auth/callback', async (req, res) => {
     return res.status(400).send('Invalid Discord OAuth callback.');
   }
   const stateHash = hash(state);
-  const stored = takeState.get(stateHash);
-  deleteState.run(stateHash);
+  const stored = consumeState(stateHash);
   if (!stored || stored.expires_at < Date.now()) return res.status(400).send('Discord sign-in expired. Please try again.');
   try {
     const tokens = await discordRequest('https://discord.com/api/oauth2/token', {
