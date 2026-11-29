@@ -7,7 +7,7 @@ database.exec([
   ');',
   'CREATE TABLE IF NOT EXISTS tickets (',
   'id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL UNIQUE,',
-  'opener_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT \\'open\\' CHECK(status IN (\\'open\\', \\'closed\\')),',
+  "opener_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'closed')),",
   "created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), closed_at TEXT",
   ');',
   'CREATE INDEX IF NOT EXISTS tickets_guild_status ON tickets(guild_id, status);',
