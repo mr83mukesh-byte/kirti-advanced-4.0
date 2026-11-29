@@ -1,6 +1,8 @@
 import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { levelStore } from '../../database/levels.js';
 import { levelFromXp } from '../../features/levels.js';
+import { canSelfAssign } from '../../features/serverManagement.js';
+import { assertRoleIsManageable } from '../../roles/management.js';
 
 export const category = 'Community';
 export const data = new SlashCommandBuilder()
@@ -53,7 +55,9 @@ export async function execute(interaction) {
       const level = interaction.options.getInteger('level', true);
       const role = interaction.options.getRole('role', true);
       const bot = interaction.guild.members.me;
-      if (role.managed || !bot?.permissions.has(PermissionFlagsBits.ManageRoles) || role.position >= bot.roles.highest.position) throw new Error('KIRTI needs Manage Roles and a role above the reward role.');
+      const actor = await interaction.guild.members.fetch(interaction.user.id);
+      assertRoleIsManageable({ guild: interaction.guild, actor, botMember: bot, role, requireRolePermissions: true });
+      if (!canSelfAssign(role, bot)) throw new Error('Level rewards cannot grant elevated management or moderation permissions.');
       levelStore.setReward(interaction.guild.id, level, role.id);
       return interaction.reply({ ephemeral: true, content: 'Level ' + level + ' reward set to ' + role + '.' });
     }
