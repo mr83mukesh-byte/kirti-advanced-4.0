@@ -15,7 +15,13 @@ function hasStaffAccess(member, settings) {
 export async function createTicket(guild, opener) {
   const settings = ticketStore.getSettings(guild.id);
   if (!settings.staffRoleId) throw userError('Ticket system is not configured. Ask an administrator to run /ticket setup first.');
-  if (ticketStore.findOpenForMember(guild.id, opener.id)) throw userError('You already have an open ticket in this server.');
+  const existingTicket = ticketStore.findOpenForMember(guild.id, opener.id);
+  if (existingTicket) {
+    const existingChannel = await guild.channels.fetch(existingTicket.channel_id).catch(() => null);
+    if (existingChannel) throw userError('You already have an open ticket in this server.');
+    // A staff member may have deleted the channel manually; clear the stale record so the member is not locked out.
+    ticketStore.close(existingTicket.channel_id);
+  }
   if (settings.categoryId) {
     const category = await guild.channels.fetch(settings.categoryId).catch(() => null);
     if (!category || category.type !== ChannelType.GuildCategory) throw userError('The configured ticket category no longer exists. Ask an administrator to update it.');
