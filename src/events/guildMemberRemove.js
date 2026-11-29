@@ -1,5 +1,6 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { welcomeGoodbyeStore } from '../database/welcomeGoodbye.js';
+import { emitLog } from '../logging/service.js';
 
 export const name = 'guildMemberRemove';
 
@@ -14,6 +15,12 @@ function renderTemplate(template, member) {
 
 export async function execute(client, member) {
   if (!member?.guild) return;
+  await emitLog(member.guild, 'member_leave', {
+    title: 'Member left',
+    description: `${member.user?.tag ?? member.id} left the server.`,
+    fields: [{ name: 'Member ID', value: member.id }],
+  });
+
   let settings;
   try {
     settings = welcomeGoodbyeStore.get(member.guild.id);

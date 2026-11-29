@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { Client, GatewayIntentBits } from 'discord.js';
+import { Client, GatewayIntentBits, Partials } from 'discord.js';
 import { loadCommands } from './handlers/commandHandler.js';
 import { loadPrefixCommands } from './handlers/prefixCommandHandler.js';
 import { loadEvents } from './handlers/eventHandler.js';
@@ -10,14 +10,17 @@ if (!token) {
   process.exit(1);
 }
 
-// GuildMembers is privileged. Enable it for the bot in the Discord Developer Portal.
+// GuildMembers, GuildModeration, and GuildVoiceStates are privileged/feature intents; enable them as needed in the Discord Developer Portal.
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildModeration,
+    GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
   ],
+  partials: [Partials.Message],
 });
 
 try {
