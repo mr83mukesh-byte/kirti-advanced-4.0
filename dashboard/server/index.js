@@ -7,6 +7,7 @@ import path from 'node:path';
 import { loggingStore, LOG_EVENT_TYPES } from '../../src/database/logging.js';
 import { welcomeGoodbyeStore } from '../../src/database/welcomeGoodbye.js';
 import { runtimeStore } from '../../src/database/runtime.js';
+import { validateSnowflake, parseModerationDuration } from './validation.js';
 
 const required = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DASHBOARD_REDIRECT_URI', 'DASHBOARD_TOKEN_ENCRYPTION_KEY', 'DISCORD_TOKEN'];
 for (const key of required) {
@@ -421,7 +422,6 @@ const MODERATION_PERMISSIONS = {
 };
 const ADMINISTRATOR = 1n << 3n;
 const DISCORD_EPOCH = 1420070400000n;
-const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000;
 
 function rolePermissions(guildId, member, roles) {
   const ids = new Set([guildId, ...(member.roles || [])]);
@@ -455,17 +455,6 @@ async function fetchDiscordMember(guildId, userId) {
     if (error.status === 404) return null;
     throw error;
   }
-}
-function validateSnowflake(value) {
-  return typeof value === 'string' && /^\d{17,20}$/.test(value);
-}
-function parseModerationDuration(value) {
-  if (typeof value !== 'string') return null;
-  const match = value.trim().match(/^(\d{1,5})(s|m|h|d)$/i);
-  if (!match) return null;
-  const multiplier = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[match[2].toLowerCase()];
-  const ms = Number(match[1]) * multiplier;
-  return Number.isSafeInteger(ms) && ms >= 1000 && ms <= MAX_TIMEOUT_MS ? ms : null;
 }
 async function moderationContext(req, action) {
   const guild = await authorizeGuild(req, req.params.guildId);
