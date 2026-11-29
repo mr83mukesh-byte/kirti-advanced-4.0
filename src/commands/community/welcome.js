@@ -15,7 +15,7 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName('goodbye-channel').setDescription('Set the goodbye channel.')
     .addChannelOption((option) => option.setName('channel').setDescription('Goodbye channel').setRequired(true).addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)))
   .addSubcommand((sub) => sub.setName('welcome-message').setDescription('Set the welcome template.')
-    .addStringOption((option) => option.setName('template').setDescription('Template supports {user}, {username}, {server}, {membercount}').setRequired(true).setMaxLength(2000)))
+    .addStringOption((option) => option.setName('template').setDescription('Template supports {user}, {username}, {server}, {membercount}').setRequired(true).setMaxLength(1500)))
   .addSubcommand((sub) => sub.setName('goodbye-message').setDescription('Set the goodbye template.')
     .addStringOption((option) => option.setName('template').setDescription('Template supports {user}, {username}, {server}, {membercount}').setRequired(true).setMaxLength(2000)))
   .addSubcommand((sub) => sub.setName('welcome-enable').setDescription('Enable or disable welcome messages.')
@@ -33,7 +33,7 @@ function userError(message) {
 
 function validateTemplate(template) {
   if (typeof template !== 'string' || !template.trim()) throw userError('The message template cannot be empty.');
-  if (template.trim().length > 2000) throw userError('The message template must be 2000 characters or fewer.');
+  if (template.trim().length > 1500) throw userError('The message template must be 1500 characters or fewer.');
   return template.trim();
 }
 
