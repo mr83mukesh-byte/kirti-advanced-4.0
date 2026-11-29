@@ -29,7 +29,7 @@ The bot loads slash modules recursively from `src/commands`, prefix modules from
 ## Feature overview
 
 - **Moderation:** ban, kick, timeout, purge, persistent warnings, role management, slowmode, Discord native AutoMod, and per-server moderation action logs that use the configured logging channel and event toggle.
-- **Security (Batch 8):** configurable anti-spam, anti-link and anti-invite deletion; join-burst raid alerts; account-age alerts; staff alert channel; Manage Server configuration checks. Account-age and raid detection alert staff for manual review; they do not automatically kick members.
+- **Security (Batch 8):** configurable anti-spam, anti-link and anti-invite deletion; join-burst raid alerts; account-age alerts; staff alert channel; and opt-in automatic raid quarantine. Configure a restricted role with `/security quarantine-role`, then enable `/security raid-quarantine enabled:true`. KIRTI assigns that role to eligible members joining during a detected burst; it does not ban or kick them. Configure channel permission overwrites so the quarantine role is actually restricted. The feature is off by default and skips the server owner, bot, administrators, and members at or above KIRTI's role. Staff should review false positives.
 - **Tickets (Batch 11):** private ticket channels, staff role access, optional category, panel button, close button, and text transcripts. Transcript export fetches up to the latest 1,000 messages.
 - **Server management (Batch 12):** reaction-role buttons, autorole, custom prefix commands, configurable prefix, scheduled announcements, nickname changes, and member role updates.
 - **Leveling (Batch 13):** message XP with a cooldown, configurable XP multiplier, profiles, top-10 leaderboard, level-up messages, and role rewards.
@@ -41,7 +41,7 @@ The bot loads slash modules recursively from `src/commands`, prefix modules from
 
 Each feature command has slash and prefix variants where supported. Examples:
 
-- `/security status` · `+security status`
+- `/security status` · `/security quarantine-role` · `/security raid-quarantine` · `+security status`
 - `/ticket setup` · `+ticket setup`
 - `/server config` · `+server config`
 - `/level profile` · `+level profile`
