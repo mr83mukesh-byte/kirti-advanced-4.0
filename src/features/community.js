@@ -91,22 +91,44 @@ export async function handleGiveawayButton(interaction) {
 export async function endGiveaway(client, id) {
   if (!communityStore.claimGiveaway(id)) return false;
   const giveaway = communityStore.getGiveaway(id);
-  const entries = communityStore.getGiveawayEntries(id);
-  const winnerId = entries.length ? entries[randomInt(0, entries.length)] : null;
+  if (!giveaway) throw new Error('Giveaway record is missing.');
+  let winnerId = giveaway.winner_id;
+  if (!giveaway.winner_decided) {
+    const entries = communityStore.getGiveawayEntries(id);
+    winnerId = entries.length ? entries[randomInt(0, entries.length)] : null;
+    if (!communityStore.saveGiveawayWinner(id, winnerId)) {
+      throw new Error('Could not persist the giveaway winner; result delivery was stopped.');
+    }
+  }
   const guild = client.guilds.cache.get(giveaway.guild_id);
   const channel = guild ? await guild.channels.fetch(giveaway.channel_id).catch(() => null) : null;
-  if (channel?.isTextBased()) {
-    const content = winnerId
-      ? 'Giveaway #' + id + ' ended! Winner: <@' + winnerId + '> · Prize: **' + giveaway.prize + '**'
-      : 'Giveaway #' + id + ' ended with no entries. Prize: **' + giveaway.prize + '**';
-    try {
-      await channel.send({ content, allowedMentions: { users: winnerId ? [winnerId] : [] } });
-    } catch (error) {
-      console.error('[KIRTI] Giveaway result delivery failed:', error);
-      throw error;
-    }
-  } else {
+  if (!channel?.isTextBased()) {
     throw new Error('Giveaway result channel is unavailable; giveaway remains pending recovery.');
+  }
+
+  const resultText = winnerId
+    ? 'Giveaway #' + id + ' ended! Winner: <@' + winnerId + '> · Prize: **' + giveaway.prize + '**'
+    : 'Giveaway #' + id + ' ended with no entries. Prize: **' + giveaway.prize + '**';
+  const allowedMentions = { users: winnerId ? [winnerId] : [], parse: [] };
+  try {
+    const originalPost = giveaway.message_id
+      ? await channel.messages.fetch(giveaway.message_id).catch(() => null)
+      : null;
+    if (originalPost) {
+      const originalEmbed = originalPost.embeds[0]
+        ? EmbedBuilder.from(originalPost.embeds[0])
+        : new EmbedBuilder().setColor(0xf1c40f).setTitle('Giveaway #' + id);
+      const description = originalEmbed.data.description ?? '';
+      if (!description.includes('Giveaway #' + id + ' ended!')) {
+        originalEmbed.setDescription([description, resultText].filter(Boolean).join('\\n\\n'));
+      }
+      await originalPost.edit({ embeds: [originalEmbed], components: [], allowedMentions });
+    } else {
+      await channel.send({ content: resultText, allowedMentions });
+    }
+  } catch (error) {
+    console.error('[KIRTI] Giveaway result delivery failed:', error);
+    throw error;
   }
   communityStore.finishGiveaway(id);
   return true;
