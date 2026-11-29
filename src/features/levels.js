@@ -4,6 +4,14 @@ import { levelStore } from '../database/levels.js';
 
 const cooldowns = new Map();
 
+const cooldownCleanupTimer = setInterval(() => {
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  for (const [key, timestamp] of cooldowns) {
+    if (timestamp < cutoff) cooldowns.delete(key);
+  }
+}, 5 * 60 * 1000);
+cooldownCleanupTimer.unref();
+
 export function xpForLevel(level) {
   return 5 * level * level + 50 * level + 100;
 }
