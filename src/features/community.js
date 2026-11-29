@@ -120,7 +120,7 @@ export async function endGiveaway(client, id) {
         : new EmbedBuilder().setColor(0xf1c40f).setTitle('Giveaway #' + id);
       const description = originalEmbed.data.description ?? '';
       if (!description.includes('Giveaway #' + id + ' ended!')) {
-        originalEmbed.setDescription([description, resultText].filter(Boolean).join('\\n\\n'));
+        originalEmbed.setDescription([description, resultText].filter(Boolean).join('\n\n'));
       }
       await originalPost.edit({ embeds: [originalEmbed], components: [], allowedMentions });
     } else {
