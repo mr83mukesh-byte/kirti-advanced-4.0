@@ -65,7 +65,11 @@ async function contextFor(ctx) {
   const isInteraction = Boolean(ctx?.isChatInputCommand?.());
   const guild = isInteraction ? ctx.guild : ctx.guild;
   if (!guild) fail('This command can only be used in a server.');
-  const actor = isInteraction ? ctx.member : ctx.member;
+  let actor = ctx.member;
+  if (isInteraction) {
+    try { actor = await guild.members.fetch(ctx.user.id); }
+    catch { actor = null; }
+  }
   const permissions = isInteraction ? ctx.memberPermissions : actor?.permissions;
   const channel = isInteraction ? ctx.channel : ctx.channel;
   const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
