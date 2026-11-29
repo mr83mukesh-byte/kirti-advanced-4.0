@@ -102,7 +102,8 @@ export async function execute(interaction) {
       const target = await interaction.guild.members.fetch(user.id);
       const actor = await interaction.guild.members.fetch(interaction.user.id);
       const bot = interaction.guild.members.me;
-      if (target.id === interaction.guild.ownerId || target.roles.highest.position >= actor.roles.highest.position || target.roles.highest.position >= bot.roles.highest.position) throw new Error('Role hierarchy prevents changing this member nickname.');
+      const actorCanManageHigher = actor.id === interaction.guild.ownerId || actor.permissions.has(PermissionFlagsBits.Administrator);
+      if (target.id === interaction.guild.ownerId || (!actorCanManageHigher && target.roles.highest.position >= actor.roles.highest.position) || target.roles.highest.position >= bot.roles.highest.position) throw new Error('Role hierarchy prevents changing this member nickname.');
       const value = interaction.options.getString('value', true);
       await target.setNickname(value === '-' ? null : value, 'KIRTI server management command');
       return interaction.reply({ ephemeral: true, content: 'Nickname updated for ' + target.user.tag + '.' });
