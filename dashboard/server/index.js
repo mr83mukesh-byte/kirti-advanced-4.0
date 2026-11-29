@@ -146,6 +146,15 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
 
+// Require same-origin requests for every state-changing API route.
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.get('origin');
+  const expectedOrigin = process.env.DASHBOARD_ORIGIN || `${req.protocol}://${req.get('host')}`;
+  if (!origin || origin !== expectedOrigin) return res.status(403).json({ error: 'Invalid request origin.' });
+  return next();
+});
+
 function requireSession(req, res, next) {
   try {
     const raw = getCookie(req, 'kirti_session');
@@ -459,7 +468,7 @@ async function moderationContext(req, action) {
     fetchDiscordMember(guild.id, (await discordRequest('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } })).id),
   ]);
   if (!actor || !bot) { const error = new Error('Moderator or bot membership could not be verified.'); error.status = 403; throw error; }
-  const actorBits = rolePermissions(guild.id, actor, roles);
+  const actorBits = actor.user?.id === guild.owner_id ? (1n << 53n) - 1n : rolePermissions(guild.id, actor, roles);
   const botBits = rolePermissions(guild.id, bot, roles);
   const required = MODERATION_PERMISSIONS[action];
   if (!required || ((actorBits & ADMINISTRATOR) === 0n && (actorBits & required) !== required)) {
@@ -473,7 +482,7 @@ async function moderationContext(req, action) {
 async function moderationChannel(context, channelId, required) {
   if (!validateSnowflake(channelId)) { const error = new Error('Provide a valid channel ID.'); error.status = 400; throw error; }
   const channel = await discordRequest(`https://discord.com/api/v10/channels/${channelId}`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } });
-  if (channel.guild_id !== context.guild.id) { const error = new Error('The selected channel is not in this server.'); error.status = 400; throw error; }
+  if (channel.guild_id !== context.guild.id) { const error = new Error('The selected channel is not in this server.'); error.status = 400; throw error; }\n  if (![0, 5].includes(channel.type)) { const error = new Error('Choose a text or announcement channel.'); error.status = 400; throw error; }
   const actorChannelBits = effectiveChannelPermissions(context.actorBits, context.actor, channel, context.guild.id);
   const botChannelBits = effectiveChannelPermissions(context.botBits, context.bot, channel, context.guild.id);
   if ((actorChannelBits & required) !== required) { const error = new Error('You lack the required permission in that channel.'); error.status = 403; throw error; }
@@ -501,7 +510,7 @@ app.get('/api/v1/servers/:guildId/moderation', requireSession, async (req, res) 
       discordRequest(`https://discord.com/api/v10/guilds/${guild.id}/roles`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } }),
     ]);
     if (!actor) { const error = new Error('Your account is not a member of this server.'); error.status = 403; throw error; }
-    const bits = rolePermissions(guild.id, actor, roles);
+    const bits = actor.user?.id === guild.owner_id ? (1n << 53n) - 1n : rolePermissions(guild.id, actor, roles);
     res.set('Cache-Control', 'no-store').json({
       server: { id: guild.id, name: guild.name },
       permissions: Object.fromEntries(Object.entries(MODERATION_PERMISSIONS).map(([name, bit]) => [name, (bits & ADMINISTRATOR) !== 0n || (bits & bit) === bit])),
@@ -538,7 +547,7 @@ app.post('/api/v1/servers/:guildId/moderation/:action', requireSession, async (r
         });
       }
     } else {
-      const channel = await moderationChannel(context, body.channelId, MODERATION_PERMISSIONS[action] | (1n << 10n));
+      const channelPermissions = MODERATION_PERMISSIONS[action] | (1n << 10n) | (action === 'purge' ? (1n << 16n) : 0n);\n      const channel = await moderationChannel(context, body.channelId, channelPermissions);
       if (action === 'slowmode') {
         const seconds = Number(body.seconds);
         if (!Number.isInteger(seconds) || seconds < 0 || seconds > 21600) return res.status(400).json({ error: 'Slowmode must be 0–21600 seconds.' });
