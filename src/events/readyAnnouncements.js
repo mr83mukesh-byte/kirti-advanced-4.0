@@ -7,8 +7,6 @@ export const name = 'ready';
 export const once = true;
 
 export async function execute(client) {
-  const recoveredGiveaways = communityStore.recoverEndingGiveaways();
-  if (recoveredGiveaways) console.warn('[KIRTI] Re-queued ' + recoveredGiveaways + ' giveaway(s) interrupted during the previous process.');
   let running = false;
   const runScheduledTasks = async () => {
     if (running) return;
@@ -31,6 +29,8 @@ export async function execute(client) {
           serverFeatureStore.finishAnnouncement(item.id, 'failed');
         }
       }
+      const recoveredGiveaways = communityStore.recoverEndingGiveaways();
+      if (recoveredGiveaways) console.warn('[KIRTI] Re-queued ' + recoveredGiveaways + ' giveaway(s) for retry.');
       await endDueGiveaways(client);
       await announceBirthdays(client);
     } catch (error) {
