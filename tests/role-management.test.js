@@ -5,6 +5,7 @@ import {
   assertMemberIsManageable,
   assertRoleIsManageable,
   executeRoleAction,
+  resolveActorMember,
 } from '../src/roles/management.js';
 
 function permissions(values = []) {
@@ -50,30 +51,44 @@ function context() {
 
 const manageableRole = () => role('role-1', 2);
 
+test('resolves a full GuildMember for slash authorization rather than serialized interaction.member', async () => {
+  const expected = member('moderator', 5);
+  const guild = { members: { fetch: async (id) => (id === expected.id ? expected : null) } };
+  assert.equal(await resolveActorMember(guild, { id: expected.id }), expected);
+  await assert.rejects(resolveActorMember(guild, null), /Could not verify your server membership/);
+});
+
 test('role hierarchy allows managing a role below both moderator and bot', () => {
   const ctx = context();
   assert.doesNotThrow(() => assertRoleIsManageable({ ...ctx, role: manageableRole() }));
 });
 
-test('role hierarchy rejects equal or higher roles and managed roles', () => {
+test('role hierarchy rejects equal or higher roles, managed roles, and roles at bot level', () => {
   const ctx = context();
   assert.throws(() => assertRoleIsManageable({ ...ctx, role: role('high', 5) }), /below your highest role/);
   assert.throws(() => assertRoleIsManageable({ ...ctx, role: role('managed', 2, { managed: true }) }), /Integration-managed/);
+  assert.throws(() => assertRoleIsManageable({ ...ctx, role: role('bot-high', 10) }), /My highest role must be above/);
 });
 
-test('member hierarchy rejects self and members at or above the actor', () => {
+test('member hierarchy rejects self, owner, bot, and members at or above actor/bot', () => {
   const ctx = context();
   assert.throws(() => assertMemberIsManageable({ ...ctx, member: ctx.actor }), /cannot change your own roles/);
+  assert.throws(() => assertMemberIsManageable({ ...ctx, member: member('owner', 20) }), /server owner/);
+  assert.throws(() => assertMemberIsManageable({ ...ctx, member: ctx.botMember }), /cannot change my own roles/);
   assert.throws(() => assertMemberIsManageable({ ...ctx, member: member('peer', 5) }), /below your highest role/);
+  assert.throws(() => assertMemberIsManageable({ ...ctx, member: member('bot-peer', 10) }), /My highest role must be above/);
 });
 
-test('Manage Roles permission is required for moderator and bot', () => {
+test('Manage Roles permission and hierarchy metadata are required', () => {
   const ctx = context();
   ctx.actor.permissions = permissions();
   assert.throws(() => assertRoleIsManageable({ ...ctx, role: manageableRole() }), /need the Manage Roles permission/);
   ctx.actor = member('moderator', 5);
   ctx.botMember.permissions = permissions();
   assert.throws(() => assertRoleIsManageable({ ...ctx, role: manageableRole() }), /I need the Manage Roles permission/);
+  ctx.botMember = member('bot', 10);
+  ctx.actor.roles = {};
+  assert.throws(() => assertRoleIsManageable({ ...ctx, role: manageableRole() }), /Could not verify role hierarchy/);
 });
 
 test('role assignment blocks permission escalation', async () => {
@@ -86,7 +101,7 @@ test('role assignment blocks permission escalation', async () => {
   await assert.rejects(executeRoleAction('add', ctx, { role: privilegedRole, member: target }), /cannot assign a role that grants permissions/);
 });
 
-test('create validates names and colors and creates roles without permissions', async () => {
+test('create validates names/colors and creates roles without granting permissions', async () => {
   const ctx = context();
   let created;
   ctx.guild.roles.create = async (data) => { created = data; return { id: 'created', name: data.name }; };
@@ -94,9 +109,10 @@ test('create validates names and colors and creates roles without permissions', 
   await assert.rejects(executeRoleAction('create', ctx, { name: 'Valid', color: 'red' }), /six-digit hex/);
   await executeRoleAction('create', ctx, { name: ' Helpers ', color: '#5865F2' });
   assert.deepEqual(created, { name: 'Helpers', colors: { primaryColor: 0x5865f2 } });
+  assert.equal(Object.hasOwn(created, 'permissions'), false);
 });
 
-test('edit rejects empty updates and validates boolean options', async () => {
+test('edit rejects empty updates and invalid booleans without changing permissions', async () => {
   const ctx = context();
   const editable = manageableRole();
   editable.edit = async (changes) => ({ ...editable, ...changes });

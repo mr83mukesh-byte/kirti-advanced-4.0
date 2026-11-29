@@ -1,5 +1,5 @@
-import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
-import { executeRoleAction } from '../../roles/management.js';
+import { PermissionFlagsBits } from 'discord.js';
+import { executeRoleAction, resolveActorMember } from '../../roles/management.js';
 
 export const category = 'Moderation';
 export const userPermissions = [PermissionFlagsBits.ManageRoles];
@@ -32,34 +32,39 @@ export const data = new SlashCommandBuilder()
 
 export async function execute(interaction) {
   if (!interaction.guild) return interaction.reply({ content: 'This command can only be used in a server.', ephemeral: true });
-  const action = interaction.options.getSubcommand();
-  const input = {};
-  if (['delete', 'edit', 'add', 'remove', 'info'].includes(action)) input.role = interaction.options.getRole('role', true);
-  if (['add', 'remove'].includes(action)) input.member = interaction.options.getMember('member', true);
-  if (action === 'create') {
-    input.name = interaction.options.getString('name', true);
-    input.color = interaction.options.getString('color');
-  }
-  if (action === 'edit') {
-    for (const key of ['name', 'color', 'hoist', 'mentionable']) {
-      const value = key === 'hoist' || key === 'mentionable'
-        ? interaction.options.getBoolean(key)
-        : interaction.options.getString(key);
-      if (value !== null) input[key] = value;
-    }
-  }
   try {
+    // interaction.member can be an APIInteractionGuildMember whose permissions are serialized,
+    // not a GuildMember with role hierarchy methods. Fetch a real member before authorization.
+    const actor = await resolveActorMember(interaction.guild, interaction.user);
+    const action = interaction.options.getSubcommand();
+    const input = {};
+    if (['delete', 'edit', 'add', 'remove', 'info'].includes(action)) input.role = interaction.options.getRole('role', true);
+    if (['add', 'remove'].includes(action)) input.member = await interaction.guild.members.fetch(interaction.options.getUser('member', true).id);
+    if (action === 'create') {
+      input.name = interaction.options.getString('name', true);
+      input.color = interaction.options.getString('color');
+    }
+    if (action === 'edit') {
+      for (const key of ['name', 'color', 'hoist', 'mentionable']) {
+        const value = key === 'hoist' || key === 'mentionable'
+          ? interaction.options.getBoolean(key)
+          : interaction.options.getString(key);
+        if (value !== null) input[key] = value;
+      }
+    }
     const result = await executeRoleAction(action, {
       guild: interaction.guild,
-      actor: interaction.member,
+      actor,
       botMember: interaction.guild.members.me,
     }, input);
     return interaction.reply({ content: result, ephemeral: true, allowedMentions: { parse: [] } });
   } catch (error) {
     if (!error?.userFacing) console.error('[KIRTI] Slash role command failed:', error);
-    return interaction.reply({
+    const response = {
       content: error?.userFacing ? error.message : 'Role management failed. Check my permissions, role positions, and try again.',
       ephemeral: true,
-    });
+    };
+    if (interaction.deferred || interaction.replied) return interaction.followUp(response);
+    return interaction.reply(response);
   }
 }

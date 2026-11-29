@@ -15,10 +15,25 @@ function parseSnowflake(value) {
   return match?.[1] ?? match?.[2] ?? match?.[3] ?? null;
 }
 
+export async function resolveActorMember(guild, user) {
+  if (!guild || !user?.id) fail('Could not verify your server membership. Please try again.');
+  try {
+    return await guild.members.fetch(user.id);
+  } catch (error) {
+    if (error?.code === 10007 || error?.code === 10013) fail('You must be a current server member to manage roles.');
+    throw error;
+  }
+}
+
 export function assertRoleManagementContext({ guild, actor, botMember }) {
   if (!guild || !actor || !botMember) fail('This action requires a server, a verified member, and the bot member.');
-  if (!actor.permissions?.has(PermissionFlagsBits.ManageRoles)) fail('You need the Manage Roles permission to do that.');
-  if (!botMember.permissions?.has(PermissionFlagsBits.ManageRoles)) fail('I need the Manage Roles permission to do that.');
+  if (typeof actor.permissions?.has !== 'function' || !actor.permissions.has(PermissionFlagsBits.ManageRoles)) {
+    fail('You need the Manage Roles permission to do that.');
+  }
+  if (typeof botMember.permissions?.has !== 'function' || !botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+    fail('I need the Manage Roles permission to do that.');
+  }
+  if (!actor.roles?.highest || !botMember.roles?.highest) fail('Could not verify role hierarchy. Please try again.');
 }
 
 export function assertRoleIsManageable({ guild, actor, botMember, role, requireRolePermissions = false }) {
@@ -26,14 +41,17 @@ export function assertRoleIsManageable({ guild, actor, botMember, role, requireR
   if (!role) fail('That role was not found in this server.');
   if (role.id === guild.id) fail('The @everyone role cannot be managed with this command.');
   if (role.managed) fail('Integration-managed roles cannot be changed by this command.');
+  if (typeof role.comparePositionTo !== 'function') fail('Could not verify the role hierarchy.');
   if (actor.id !== guild.ownerId && role.comparePositionTo(actor.roles.highest) >= 0) {
     fail('You can only manage roles below your highest role.');
   }
   if (role.comparePositionTo(botMember.roles.highest) >= 0) {
     fail('My highest role must be above the role you want to manage.');
   }
-  if (requireRolePermissions && !actor.permissions.has(role.permissions)) {
-    fail('You cannot assign a role that grants permissions you do not have.');
+  if (requireRolePermissions) {
+    if (typeof actor.permissions.has !== 'function' || !actor.permissions.has(role.permissions)) {
+      fail('You cannot assign a role that grants permissions you do not have.');
+    }
   }
 }
 
@@ -43,6 +61,9 @@ export function assertMemberIsManageable({ guild, actor, botMember, member }) {
   if (member.id === guild.ownerId) fail('The server owner cannot be changed with this command.');
   if (member.id === actor.id) fail('You cannot change your own roles with this command.');
   if (member.id === botMember.id) fail('I cannot change my own roles.');
+  if (!member.roles?.highest || typeof member.roles.highest.comparePositionTo !== 'function') {
+    fail('Could not verify the member’s role hierarchy.');
+  }
   if (actor.id !== guild.ownerId && member.roles.highest.comparePositionTo(actor.roles.highest) >= 0) {
     fail('You can only manage members below your highest role.');
   }
