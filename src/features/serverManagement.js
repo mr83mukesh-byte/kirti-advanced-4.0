@@ -46,10 +46,6 @@ export async function handleReactionRoleButton(interaction) {
     await member.roles.remove(role, 'Self-service reaction role toggle');
     await interaction.reply({ content: 'Removed the ' + role.name + ' role.', ephemeral: true });
   } else {
-    if (role.position >= member.roles.highest.position && !member.permissions.has(PermissionFlagsBits.Administrator)) {
-      await interaction.reply({ content: 'Your highest role must be above this role to self-assign it.', ephemeral: true });
-      return;
-    }
     await member.roles.add(role, 'Self-service reaction role toggle');
     await interaction.reply({ content: 'Added the ' + role.name + ' role.', ephemeral: true });
   }
