@@ -13,7 +13,7 @@ database.exec([
   ');',
   'CREATE TABLE IF NOT EXISTS giveaways (',
   'id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL, message_id TEXT, prize TEXT NOT NULL, ends_at TEXT NOT NULL,',
-  "status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','ending','ended','failed')) ,",
+  "status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','ending','ended','failed')),",
   'winner_id TEXT, winner_decided INTEGER NOT NULL DEFAULT 0 CHECK(winner_decided IN (0, 1))',
   ');',
   'CREATE TABLE IF NOT EXISTS giveaway_entries (',
