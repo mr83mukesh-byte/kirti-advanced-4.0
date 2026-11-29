@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { PermissionFlagsBits } from 'discord.js';
-import { database } from '../../database/index.js';
+import { database } from '../database/index.js';
 
 database.exec(`
 CREATE TABLE IF NOT EXISTS economy_accounts (
