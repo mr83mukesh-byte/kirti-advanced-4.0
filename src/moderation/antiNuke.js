@@ -9,7 +9,6 @@ const ACTION_LABELS = new Map([
   [AuditLogEvent.ChannelDelete, 'channel deletions'],
   [AuditLogEvent.ChannelOverwriteDelete, 'permission overwrite deletions'],
   [AuditLogEvent.RoleDelete, 'role deletions'],
-  [AuditLogEvent.MemberRoleUpdate, 'member role changes'],
   [AuditLogEvent.IntegrationDelete, 'integration deletions'],
   [AuditLogEvent.WebhookDelete, 'webhook deletions'],
 ]);
@@ -39,6 +38,8 @@ async function alert(guild, settings, text) {
     if (channel?.isTextBased() && me
       && channel.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
       await channel.send({ content: text, allowedMentions: { parse: [] } });
+    } else {
+      console.warn('[KIRTI] Anti-Nuke could not deliver alert; check channel and bot permissions:', guild.id, text);
     }
   } catch (error) {
     if (![10003, 50001, 50013].includes(error?.code)) console.error('[KIRTI] Anti-Nuke alert failed:', error);
