@@ -19,9 +19,10 @@ const client = new Client({
     GatewayIntentBits.GuildModeration,
     GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildMessageReactions,
     GatewayIntentBits.MessageContent,
   ],
-  partials: [Partials.Message],
+  partials: [Partials.Message, Partials.Reaction, Partials.Channel],
 });
 
 runtimeStore.setStatus('starting');
