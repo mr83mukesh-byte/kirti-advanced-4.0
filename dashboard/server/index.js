@@ -285,7 +285,7 @@ app.get('/api/v1/servers/:guildId/overview', requireSession, async (req, res) =>
   if (!/^\d{17,20}$/.test(req.params.guildId)) return res.status(400).json({ error: 'Invalid server ID.' });
   try {
     const guilds = await getCurrentUserGuilds(req.dashboardSession, req.sessionHash);
-    if (!guilds.some((guild) => guild.id === req.params.guildId)) return res.status(403).json({ error: 'Manage Server or Administrator permission is required.' });
+    if (!guilds.some((guild) => guild.id === req.params.guildId)) return res.status(403).json({ error: 'Verified server access is required.' });
     const guild = await discordRequest(`https://discord.com/api/v10/guilds/${req.params.guildId}?with_counts=true`, {
       headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
     });
