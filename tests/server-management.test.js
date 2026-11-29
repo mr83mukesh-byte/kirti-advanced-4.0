@@ -29,6 +29,9 @@ test('reaction roles reject elevated moderation and management permissions', () 
     PermissionFlagsBits.BanMembers,
     PermissionFlagsBits.KickMembers,
     PermissionFlagsBits.ModerateMembers,
+    PermissionFlagsBits.MuteMembers,
+    PermissionFlagsBits.DeafenMembers,
+    PermissionFlagsBits.MoveMembers,
   ]) {
     const { role, botMember } = setup([permission]);
     assert.equal(canSelfAssign(role, botMember), false);
