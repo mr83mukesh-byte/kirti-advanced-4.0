@@ -26,19 +26,22 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    let payload = null;
+    try { payload = await response.json(); } catch { /* Discord or proxy may return non-JSON errors. */ }
+    const serverMessage = typeof payload?.error === 'string' ? payload.error : '';
     if (response.status === 401) {
       throw new ApiError('Authentication is required. Sign in with Discord to continue.', 401, 'unauthenticated');
     }
     if (response.status === 404) {
-      throw new ApiError('This dashboard API endpoint is not available yet.', 404, 'missing');
+      throw new ApiError(serverMessage || 'This dashboard API endpoint was not found.', 404, 'missing');
     }
     if (response.status === 403) {
-      throw new ApiError('You do not have permission to access this resource.', 403, 'forbidden');
+      throw new ApiError(serverMessage || 'You do not have permission to access this resource.', 403, 'forbidden');
     }
     if (response.status >= 500) {
       throw new ApiError(`The KIRTI backend returned HTTP ${response.status}. Please try again later.`, response.status, 'server');
     }
-    throw new ApiError(`The dashboard API returned HTTP ${response.status}.`, response.status, 'server');
+    throw new ApiError(serverMessage || `The dashboard API returned HTTP ${response.status}.`, response.status, 'server');
   }
 
   if (response.status === 204) return null;
