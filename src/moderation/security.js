@@ -3,6 +3,21 @@ import { securityStore } from '../database/security.js';
 
 const messageWindows = new Map();
 const joinWindows = new Map();
+
+const cleanupTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [key, times] of messageWindows) {
+    const active = times.filter((time) => now - time <= 7000);
+    if (active.length) messageWindows.set(key, active);
+    else messageWindows.delete(key);
+  }
+  for (const [key, times] of joinWindows) {
+    const active = times.filter((time) => now - time <= 120_000);
+    if (active.length) joinWindows.set(key, active);
+    else joinWindows.delete(key);
+  }
+}, 60_000);
+cleanupTimer.unref();
 const INVITE_PATTERN = /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/[\w-]+/i;
 const LINK_PATTERN = /https?:\/\/[^\s]+/i;
 
