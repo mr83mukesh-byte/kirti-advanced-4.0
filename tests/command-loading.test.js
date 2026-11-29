@@ -7,8 +7,8 @@ import { EventEmitter } from 'node:events';
 import { levelFromXp } from '../src/features/levels.js';
 
 const EXPECTED_COMMAND_NAMES = [
-  'anti-nuke', 'automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite', 'profile',
-  'kick', 'level', 'logging', 'ping', 'poll', 'purge', 'role', 'say', 'security',
+  'anti-nuke', 'automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite',
+  'kick', 'level', 'logging', 'ping', 'poll', 'profile', 'purge', 'role', 'say', 'security',
   'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
 ];
