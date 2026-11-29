@@ -588,6 +588,19 @@ app.post('/api/v1/servers/:guildId/moderation/:action', requireSession, async (r
   } catch (error) { routeError(res, error); }
 });
 
+app.put('/api/v1/presence', requireSession, (req, res) => {
+  const ownerId = process.env.KIRTI_OWNER_ID;
+  if (!ownerId || req.dashboardSession.user_id !== ownerId) {
+    return res.status(403).json({ error: 'Only the configured KIRTI owner can change bot presence.' });
+  }
+  const status = req.body?.status;
+  if (!['online', 'idle', 'dnd', 'invisible'].includes(status)) {
+    return res.status(400).json({ error: 'Status must be online, idle, dnd, or invisible.' });
+  }
+  runtimeStore.setPresence(status);
+  res.set('Cache-Control', 'no-store').json({ status });
+});
+
 app.get('/api/v1/status', requireSession, async (_req, res) => {
   try {
     const bot = await discordRequest('https://discord.com/api/v10/users/@me', {
