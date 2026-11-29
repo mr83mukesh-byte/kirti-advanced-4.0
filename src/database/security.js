@@ -21,14 +21,14 @@ if (!securityColumns.has('quarantine_role_id')) database.exec('ALTER TABLE secur
 
 const getRow = database.prepare('SELECT * FROM security_settings WHERE guild_id = ?');
 const upsert = database.prepare([
-  'INSERT INTO security_settings (guild_id, anti_spam, anti_links, anti_invites, min_account_age_days, raid_join_threshold, raid_window_seconds, alert_channel_id, updated_at)',
-  "VALUES (@guildId, @antiSpam, @antiLinks, @antiInvites, @minAccountAgeDays, @raidJoinThreshold, @raidWindowSeconds, @alertChannelId, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+  'INSERT INTO security_settings (guild_id, anti_spam, anti_links, anti_invites, min_account_age_days, raid_join_threshold, raid_window_seconds, alert_channel_id, raid_auto_quarantine, quarantine_role_id, updated_at)',
+  "VALUES (@guildId, @antiSpam, @antiLinks, @antiInvites, @minAccountAgeDays, @raidJoinThreshold, @raidWindowSeconds, @alertChannelId, @raidAutoQuarantine, @quarantineRoleId, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
   'ON CONFLICT(guild_id) DO UPDATE SET',
   'anti_spam=excluded.anti_spam, anti_links=excluded.anti_links, anti_invites=excluded.anti_invites,',
   'min_account_age_days=excluded.min_account_age_days, raid_join_threshold=excluded.raid_join_threshold,',
-  'raid_window_seconds=excluded.raid_window_seconds, alert_channel_id=excluded.alert_channel_id,' ,
+  'raid_window_seconds=excluded.raid_window_seconds, alert_channel_id=excluded.alert_channel_id,',
   'raid_auto_quarantine=excluded.raid_auto_quarantine, quarantine_role_id=excluded.quarantine_role_id, updated_at=excluded.updated_at',
-].join('\n'));
+].join('\\n'));
 
 const defaults = (guildId) => ({
   guildId, antiSpam: false, antiLinks: false, antiInvites: false,
@@ -60,7 +60,8 @@ export const securityStore = Object.freeze({
       guildId, antiSpam: Number(next.antiSpam), antiLinks: Number(next.antiLinks),
       antiInvites: Number(next.antiInvites), minAccountAgeDays: next.minAccountAgeDays,
       raidJoinThreshold: next.raidJoinThreshold, raidWindowSeconds: next.raidWindowSeconds,
-      alertChannelId: next.alertChannelId,
+      alertChannelId: next.alertChannelId, raidAutoQuarantine: Number(next.raidAutoQuarantine),
+      quarantineRoleId: next.quarantineRoleId,
     });
     return this.get(guildId);
   },
