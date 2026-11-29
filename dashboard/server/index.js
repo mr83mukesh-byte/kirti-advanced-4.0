@@ -15,6 +15,12 @@ for (const key of required) {
 }
 const encryptionKey = Buffer.from(process.env.DASHBOARD_TOKEN_ENCRYPTION_KEY, 'hex');
 if (encryptionKey.length !== 32) throw new Error('DASHBOARD_TOKEN_ENCRYPTION_KEY must be 64 hexadecimal characters (32 bytes).');
+if (process.env.NODE_ENV === 'production' && !process.env.DASHBOARD_ORIGIN) {
+  throw new Error('DASHBOARD_ORIGIN must be set to the exact public dashboard origin in production.');
+}
+if (process.env.DASHBOARD_ORIGIN && new URL(process.env.DASHBOARD_ORIGIN).origin !== process.env.DASHBOARD_ORIGIN) {
+  throw new Error('DASHBOARD_ORIGIN must be an origin only (scheme, host, and optional port; no path or trailing slash).');
+}
 
 const dataDir = path.resolve(process.env.KIRTI_DATA_DIR || 'data');
 mkdirSync(dataDir, { recursive: true });
