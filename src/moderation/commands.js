@@ -1,5 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { warningStore } from '../database/warnings.js';
+import { emitLog } from '../logging/service.js';
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const DURATION = /^(\d{1,5})(s|m|h|d)$/i;
@@ -82,17 +83,16 @@ async function respond(ctx, message) {
     else await ctx.interaction.reply({ content: message, ephemeral: true });
   } else await ctx.message.reply(message);
 }
-async function logAction(client, guild, action, actorId, target, reason) {
-  const channelId = process.env.MOD_LOG_CHANNEL_ID;
-  if (!channelId) return;
-  try {
-    const channel = await client.channels.fetch(channelId);
-    if (!channel || channel.guildId !== guild.id || typeof channel.send !== 'function') return;
-    const targetText = target ? `${target} (${target})` : 'unspecified';
-    await channel.send({ content: `**${action}** • moderator <@${actorId}> • target ${targetText}${reason ? ` • reason: ${reason}` : ''}`, allowedMentions: { users: [] } });
-  } catch (error) {
-    console.warn('[KIRTI] Could not write moderation log:', error.message);
-  }
+async function logAction(_client, guild, action, actorId, target, reason) {
+  await emitLog(guild, 'moderation_action', {
+    title: `Moderation action: ${action}`,
+    description: `A moderation action was performed by <@${actorId}>.`,
+    fields: [
+      { name: 'Moderator ID', value: String(actorId), inline: true },
+      { name: 'Target / channel ID', value: target ? String(target) : 'Not applicable', inline: true },
+      { name: 'Reason', value: String(reason || 'No reason provided').slice(0, 1024) },
+    ],
+  });
 }
 async function ensurePermissions(ctx, action) {
   const rule = ACTIONS[action];
