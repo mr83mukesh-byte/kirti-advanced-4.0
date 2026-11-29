@@ -482,7 +482,7 @@ async function moderationChannel(context, channelId, required) {
 }
 async function moderationTarget(context, targetId) {
   if (!validateSnowflake(targetId)) { const error = new Error('Provide a valid Discord member ID.'); error.status = 400; throw error; }
-  if (targetId === context.guild.owner_id || targetId === reqOwnerId(context)) { const error = new Error('The server owner cannot be moderated.'); error.status = 403; throw error; }
+  if (targetId === context.guild.owner_id) { const error = new Error('The server owner cannot be moderated.'); error.status = 403; throw error; }
   if (targetId === context.actor.user?.id) { const error = new Error('You cannot moderate yourself.'); error.status = 400; throw error; }
   const target = await fetchDiscordMember(context.guild.id, targetId);
   if (!target) { const error = new Error('That user is not a member of this server.'); error.status = 404; throw error; }
@@ -493,8 +493,6 @@ async function moderationTarget(context, targetId) {
   if (targetPosition >= botPosition) { const error = new Error('KIRTI highest role must be above the target member.'); error.status = 403; throw error; }
   return target;
 }
-function reqOwnerId(context) { return context.guild.owner_id; }
-
 app.get('/api/v1/servers/:guildId/moderation', requireSession, async (req, res) => {
   try {
     const guild = await authorizeGuild(req, req.params.guildId);
