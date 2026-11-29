@@ -1,0 +1,45 @@
+import { EmbedBuilder } from 'discord.js';
+import { welcomeGoodbyeStore } from '../database/welcomeGoodbye.js';
+
+export const name = 'guildMemberAdd';
+
+function renderTemplate(template, member) {
+  const guild = member.guild;
+  return template
+    .replaceAll('{user}', `<@${member.id}>`)
+    .replaceAll('{username}', member.user?.username ?? member.user?.tag ?? 'Member')
+    .replaceAll('{server}', guild.name)
+    .replaceAll('{membercount}', String(guild.memberCount ?? 0));
+}
+
+export async function execute(client, member) {
+  if (!member?.guild) return;
+  let settings;
+  try {
+    settings = welcomeGoodbyeStore.get(member.guild.id);
+  } catch (error) {
+    console.error('[KIRTI] Could not read welcome settings:', error);
+    return;
+  }
+  if (!settings.welcomeEnabled || !settings.welcomeChannelId) return;
+
+  try {
+    const channel = await member.guild.channels.fetch(settings.welcomeChannelId);
+    if (!channel?.isTextBased()) return;
+    const botMember = member.guild.members.me;
+    const permissions = botMember ? channel.permissionsFor(botMember) : null;
+    if (!permissions?.has(['ViewChannel', 'SendMessages'])) return;
+
+    const content = renderTemplate(settings.welcomeMessage, member);
+    if (settings.welcomeEmbed) {
+      const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Welcome')
+        .setDescription(content.slice(0, 4096))
+        .setThumbnail(member.user?.displayAvatarURL({ size: 256 }) ?? null);
+      await channel.send({ embeds: [embed], allowedMentions: { parse: ['users'] } });
+    } else {
+      await channel.send({ content, allowedMentions: { parse: ['users'] } });
+    }
+  } catch (error) {
+    if (error?.code !== 10003 && error?.code !== 50001 && error?.code !== 50013) console.error('[KIRTI] Welcome message failed:', error);
+  }
+}

@@ -10,10 +10,11 @@ if (!token) {
   process.exit(1);
 }
 
-// MessageContent is a privileged intent. Enable it for the bot in the Discord Developer Portal.
+// GuildMembers is privileged. Enable it for the bot in the Discord Developer Portal.
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
   ],

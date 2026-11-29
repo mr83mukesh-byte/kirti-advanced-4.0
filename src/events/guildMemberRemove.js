@@ -1,0 +1,37 @@
+import { welcomeGoodbyeStore } from '../database/welcomeGoodbye.js';
+
+export const name = 'guildMemberRemove';
+
+function renderTemplate(template, member) {
+  const guild = member.guild;
+  return template
+    .replaceAll('{user}', `<@${member.id}>`)
+    .replaceAll('{username}', member.user?.username ?? member.user?.tag ?? 'Member')
+    .replaceAll('{server}', guild.name)
+    .replaceAll('{membercount}', String(guild.memberCount ?? 0));
+}
+
+export async function execute(client, member) {
+  if (!member?.guild) return;
+  let settings;
+  try {
+    settings = welcomeGoodbyeStore.get(member.guild.id);
+  } catch (error) {
+    console.error('[KIRTI] Could not read goodbye settings:', error);
+    return;
+  }
+  if (!settings.goodbyeEnabled || !settings.goodbyeChannelId) return;
+
+  try {
+    const channel = await member.guild.channels.fetch(settings.goodbyeChannelId);
+    if (!channel?.isTextBased()) return;
+    const botMember = member.guild.members.me;
+    const permissions = botMember ? channel.permissionsFor(botMember) : null;
+    if (!permissions?.has(['ViewChannel', 'SendMessages'])) return;
+
+    const content = renderTemplate(settings.goodbyeMessage, member);
+    await channel.send({ content, allowedMentions: { parse: [] } });
+  } catch (error) {
+    if (error?.code !== 10003 && error?.code !== 50001 && error?.code !== 50013) console.error('[KIRTI] Goodbye message failed:', error);
+  }
+}
