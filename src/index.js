@@ -11,7 +11,6 @@ if (!token) {
   process.exit(1);
 }
 
-// GuildMembers, GuildModeration, and GuildVoiceStates are privileged/feature intents; enable them as needed in the Discord Developer Portal.
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -28,11 +27,16 @@ const client = new Client({
 runtimeStore.setStatus('starting');
 client.once('ready', () => {
   runtimeStore.setStatus('connected');
-  console.info('[KIRTI] Discord gateway connected.');
+  const desiredPresence = runtimeStore.getPresence();
+  client.user.setPresence({ status: desiredPresence });
+  console.info(`[KIRTI] Discord gateway connected. Presence: ${desiredPresence}.`);
 });
 client.on('shardDisconnect', () => runtimeStore.setStatus('disconnected'));
 client.on('shardReconnecting', () => runtimeStore.setStatus('reconnecting'));
-client.on('shardResume', () => runtimeStore.setStatus('connected'));
+client.on('shardResume', () => {
+  runtimeStore.setStatus('connected');
+  client.user?.setPresence({ status: runtimeStore.getPresence() });
+});
 const runtimeHeartbeat = setInterval(() => {
   if (client.isReady()) runtimeStore.touch();
 }, 30_000);
