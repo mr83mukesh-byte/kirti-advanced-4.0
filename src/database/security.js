@@ -14,6 +14,11 @@ database.exec([
   ');',
 ].join('\n'));
 
+// Backward-compatible migrations for databases created by older KIRTI versions.
+const securityColumns = new Set(database.prepare('PRAGMA table_info(security_settings)').all().map((column) => column.name));
+if (!securityColumns.has('raid_auto_quarantine')) database.exec('ALTER TABLE security_settings ADD COLUMN raid_auto_quarantine INTEGER NOT NULL DEFAULT 0 CHECK(raid_auto_quarantine IN (0,1))');
+if (!securityColumns.has('quarantine_role_id')) database.exec('ALTER TABLE security_settings ADD COLUMN quarantine_role_id TEXT');
+
 const getRow = database.prepare('SELECT * FROM security_settings WHERE guild_id = ?');
 const upsert = database.prepare([
   'INSERT INTO security_settings (guild_id, anti_spam, anti_links, anti_invites, min_account_age_days, raid_join_threshold, raid_window_seconds, alert_channel_id, updated_at)',
@@ -21,12 +26,13 @@ const upsert = database.prepare([
   'ON CONFLICT(guild_id) DO UPDATE SET',
   'anti_spam=excluded.anti_spam, anti_links=excluded.anti_links, anti_invites=excluded.anti_invites,',
   'min_account_age_days=excluded.min_account_age_days, raid_join_threshold=excluded.raid_join_threshold,',
-  'raid_window_seconds=excluded.raid_window_seconds, alert_channel_id=excluded.alert_channel_id, updated_at=excluded.updated_at',
+  'raid_window_seconds=excluded.raid_window_seconds, alert_channel_id=excluded.alert_channel_id,' ,
+  'raid_auto_quarantine=excluded.raid_auto_quarantine, quarantine_role_id=excluded.quarantine_role_id, updated_at=excluded.updated_at',
 ].join('\n'));
 
 const defaults = (guildId) => ({
   guildId, antiSpam: false, antiLinks: false, antiInvites: false,
-  minAccountAgeDays: 0, raidJoinThreshold: 8, raidWindowSeconds: 15, alertChannelId: null,
+  minAccountAgeDays: 0, raidJoinThreshold: 8, raidWindowSeconds: 15, alertChannelId: null, raidAutoQuarantine: false, quarantineRoleId: null,
 });
 
 function fromRow(row, guildId) {
@@ -37,6 +43,7 @@ function fromRow(row, guildId) {
     minAccountAgeDays: row.min_account_age_days,
     raidJoinThreshold: row.raid_join_threshold,
     raidWindowSeconds: row.raid_window_seconds, alertChannelId: row.alert_channel_id,
+    raidAutoQuarantine: row.raid_auto_quarantine === 1, quarantineRoleId: row.quarantine_role_id,
   };
 }
 
@@ -47,7 +54,7 @@ export const securityStore = Object.freeze({
     if (!Number.isInteger(next.minAccountAgeDays) || next.minAccountAgeDays < 0 || next.minAccountAgeDays > 365) throw new RangeError('Account age must be 0–365 days.');
     if (!Number.isInteger(next.raidJoinThreshold) || next.raidJoinThreshold < 3 || next.raidJoinThreshold > 50) throw new RangeError('Raid threshold must be 3–50 joins.');
     if (!Number.isInteger(next.raidWindowSeconds) || next.raidWindowSeconds < 5 || next.raidWindowSeconds > 120) throw new RangeError('Raid window must be 5–120 seconds.');
-    for (const key of ['antiSpam', 'antiLinks', 'antiInvites']) if (typeof next[key] !== 'boolean') throw new TypeError(key + ' must be boolean.');
+    for (const key of ['antiSpam', 'antiLinks', 'antiInvites', 'raidAutoQuarantine']) if (typeof next[key] !== 'boolean') throw new TypeError(key + ' must be boolean.');
     if (next.alertChannelId != null && !/^\d{17,20}$/.test(next.alertChannelId)) throw new TypeError('Invalid alert channel ID.');
     upsert.run({
       guildId, antiSpam: Number(next.antiSpam), antiLinks: Number(next.antiLinks),
