@@ -32,7 +32,7 @@ export async function assignAutorole(member) {
   if (!settings.autoroleId) return false;
   const role = await member.guild.roles.fetch(settings.autoroleId).catch(() => null);
   const botMember = member.guild.members.me;
-  if (!role || role.managed || !botMember?.permissions.has(PermissionFlagsBits.ManageRoles) || role.position >= botMember.roles.highest.position) {
+  if (!canSelfAssign(role, botMember)) {
     console.warn('[KIRTI] Autorole skipped because the role is missing or outside the bot role hierarchy.');
     return false;
   }
