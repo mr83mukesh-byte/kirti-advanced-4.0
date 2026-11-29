@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadCommands, getCommandPayload } from '../src/handlers/commandHandler.js';
 import { dispatchPrefixCommand, loadPrefixCommands } from '../src/handlers/prefixCommandHandler.js';
+import { loadEvents } from '../src/handlers/eventHandler.js';
+import { EventEmitter } from 'node:events';
+import { levelFromXp } from '../src/features/levels.js';
 
 const EXPECTED_COMMAND_NAMES = [
   'automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite',
@@ -79,4 +82,19 @@ test('prefix dispatcher enforces configured user permissions', async () => {
   };
   await dispatchPrefixCommand(message, client);
   assert.match(replies[0], /required permissions/);
+});
+
+
+test('loads all event modules without duplicate event names', async () => {
+  const client = new EventEmitter();
+  const count = await loadEvents(client);
+  assert.equal(count, 20);
+  assert.equal(client.listenerCount('ready'), 1);
+  assert.equal(client.listenerCount('messageReactionAdd'), 1);
+});
+
+test('level XP curve produces stable level progress', () => {
+  assert.deepEqual(levelFromXp(0), { level: 0, current: 0, required: 100 });
+  assert.deepEqual(levelFromXp(100), { level: 1, current: 0, required: 155 });
+  assert.deepEqual(levelFromXp(255), { level: 2, current: 0, required: 220 });
 });
