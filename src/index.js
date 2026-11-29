@@ -3,6 +3,7 @@ import { Client, GatewayIntentBits, Partials } from 'discord.js';
 import { loadCommands } from './handlers/commandHandler.js';
 import { loadPrefixCommands } from './handlers/prefixCommandHandler.js';
 import { loadEvents } from './handlers/eventHandler.js';
+import { runtimeStore } from './database/runtime.js';
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) {
@@ -23,6 +24,19 @@ const client = new Client({
   partials: [Partials.Message],
 });
 
+runtimeStore.setStatus('starting');
+client.once('ready', () => {
+  runtimeStore.setStatus('connected');
+  console.info('[KIRTI] Discord gateway connected.');
+});
+client.on('shardDisconnect', () => runtimeStore.setStatus('disconnected'));
+client.on('shardReconnecting', () => runtimeStore.setStatus('reconnecting'));
+client.on('shardResume', () => runtimeStore.setStatus('connected'));
+const runtimeHeartbeat = setInterval(() => {
+  if (client.isReady()) runtimeStore.touch();
+}, 30_000);
+runtimeHeartbeat.unref();
+
 try {
   const commandCount = await loadCommands(client);
   const prefixCommandCount = await loadPrefixCommands(client);
@@ -30,6 +44,7 @@ try {
   console.info(`[KIRTI] Loaded ${commandCount} slash command(s), ${prefixCommandCount} prefix command(s), and ${eventCount} event(s).`);
   await client.login(token);
 } catch (error) {
+  runtimeStore.setStatus('disconnected');
   console.error('[KIRTI] Startup failed:', error);
   process.exit(1);
 }
