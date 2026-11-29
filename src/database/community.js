@@ -48,6 +48,7 @@ const countGiveawayEntriesStmt = database.prepare('SELECT COUNT(*) AS count FROM
 const listGiveawayEntriesStmt = database.prepare('SELECT member_id FROM giveaway_entries WHERE giveaway_id = ? ORDER BY member_id');
 const dueGiveawaysStmt = database.prepare("SELECT * FROM giveaways WHERE status = 'pending' AND ends_at <= ? ORDER BY ends_at LIMIT 25");
 const claimGiveawayStmt = database.prepare("UPDATE giveaways SET status = 'ending' WHERE id = ? AND status = 'pending'");
+const recoverEndingGiveawaysStmt = database.prepare("UPDATE giveaways SET status = 'pending' WHERE status = 'ending'");
 const finishGiveawayStmt = database.prepare("UPDATE giveaways SET status = 'ended' WHERE id = ? AND status = 'ending'");
 const createBirthdayStmt = database.prepare('INSERT INTO birthdays (guild_id, member_id, month, day, last_announced_year) VALUES (?, ?, ?, ?, 0) ON CONFLICT(guild_id, member_id) DO UPDATE SET month=excluded.month, day=excluded.day, last_announced_year=0');
 const listBirthdaysStmt = database.prepare('SELECT member_id, month, day FROM birthdays WHERE guild_id = ? ORDER BY month, day');
@@ -100,6 +101,7 @@ export const communityStore = Object.freeze({
   getGiveawayEntries(id) { return listGiveawayEntriesStmt.all(id).map((row) => row.member_id); },
   getDueGiveaways(now = new Date().toISOString()) { return dueGiveawaysStmt.all(now); },
   claimGiveaway(id) { return claimGiveawayStmt.run(id).changes > 0; },
+  recoverEndingGiveaways() { return recoverEndingGiveawaysStmt.run().changes; },
   finishGiveaway(id) { return finishGiveawayStmt.run(id).changes > 0; },
   setBirthday(guildId, memberId, month, day) {
     const date = new Date(Date.UTC(2000, month - 1, day));
