@@ -13,7 +13,7 @@ export const data = new SlashCommandBuilder()
       .addChoices({ name: 'Rock', value: 'rock' }, { name: 'Paper', value: 'paper' }, { name: 'Scissors', value: 'scissors' })))
   .addSubcommand((s) => s.setName('team-split').setDescription('Split mentioned members into two random teams.')
     .addStringOption((o) => o.setName('members').setDescription('Mention 2–20 members').setRequired(true).setMaxLength(1000)))
-  .addSubcommand((s) => s.setName('number-guess').setDescription('Start a private number guessing challenge.'))
+  .addSubcommand((s) => s.setName('random-number').setDescription('Generate a random whole number from 1 to 100.'))
   .addSubcommand((s) => s.setName('daily-question').setDescription('Get a random question for your community.'))
   .addSubcommand((s) => s.setName('random-color').setDescription('Generate a random hex color.'))
   .addSubcommand((s) => s.setName('fortune-cookie').setDescription('Get a short, lighthearted fortune.'));
@@ -56,10 +56,7 @@ export async function execute(interaction) {
     const hex = '#' + randomInt(0, 0x1000000).toString(16).padStart(6, '0').toUpperCase();
     return interaction.reply({ content: 'Random color: **' + hex + '**', ephemeral: true });
   }
-  if (action === 'number-guess') {
-    const target = randomInt(1, 21);
-    return interaction.reply({ content: '🎯 Your private challenge number is between **1 and 20**. Guess it mentally; run the command again for a new challenge.', ephemeral: true });
-  }
+  if (action === 'random-number') return interaction.reply({ content: '🎯 Random number: **' + randomInt(1, 101) + '**', ephemeral: true });
   if (action === 'rps') {
     const user = interaction.options.getString('choice', true);
     const bot = choose(['rock', 'paper', 'scissors']);
@@ -70,7 +67,15 @@ export async function execute(interaction) {
   if (action === 'team-split') {
     const raw = interaction.options.getString('members', true);
     const ids = [...new Set([...raw.matchAll(/<@!?(\d{17,20})>/gu)].map((match) => match[1]))];
+    if (!interaction.guild) return interaction.reply({ content: 'Use this command in a server.', ephemeral: true });
     if (ids.length < 2 || ids.length > 20) return interaction.reply({ content: 'Mention between 2 and 20 unique server members.', ephemeral: true });
+    const validIds = [];
+    for (const id of ids) {
+      const member = await interaction.guild.members.fetch(id).catch(() => null);
+      if (member) validIds.push(member.id);
+    }
+    if (validIds.length < 2) return interaction.reply({ content: 'At least two mentioned users must be members of this server.', ephemeral: true });
+    ids.splice(0, ids.length, ...validIds);
     for (let i = ids.length - 1; i > 0; i--) {
       const j = randomInt(0, i + 1);
       [ids[i], ids[j]] = [ids[j], ids[i]];
