@@ -15,6 +15,9 @@ function hasStaffAccess(member, settings) {
 export async function createTicket(guild, opener) {
   const settings = ticketStore.getSettings(guild.id);
   if (!settings.staffRoleId) throw userError('Ticket system is not configured. Ask an administrator to run /ticket setup first.');
+  if (settings.staffRoleId === guild.id) {
+    throw userError('Ticket staff cannot be @everyone because that would expose private tickets to the whole server. Reconfigure the staff role.');
+  }
   const existingTicket = ticketStore.findOpenForMember(guild.id, opener.id);
   if (existingTicket) {
     const existingChannel = await guild.channels.fetch(existingTicket.channel_id).catch(() => null);
