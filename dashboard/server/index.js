@@ -278,7 +278,7 @@ app.get('/api/v1/servers/:guildId/overview', requireSession, async (req, res) =>
 
 
 async function authorizeGuild(req, guildId) {
-  if (!/^\\d{17,20}$/.test(guildId)) {
+  if (!/^\d{17,20}$/.test(guildId)) {
     const error = new Error('Invalid server ID.'); error.status = 400; throw error;
   }
   const guilds = await getCurrentUserGuilds(req.dashboardSession, req.sessionHash);
@@ -294,7 +294,7 @@ function routeError(res, error) {
   res.status(status).json({ error: status === 502 ? 'Discord could not complete this request.' : error.message });
 }
 function validChannelId(value) {
-  return value == null || (typeof value === 'string' && /^\\d{17,20}$/.test(value));
+  return value == null || (typeof value === 'string' && /^\d{17,20}$/.test(value));
 }
 
 app.get('/api/v1/servers/:guildId/welcome', requireSession, async (req, res) => {
@@ -387,7 +387,7 @@ app.post('/api/v1/servers/:guildId/automod', requireSession, async (req, res) =>
 app.delete('/api/v1/servers/:guildId/automod/:ruleId', requireSession, async (req, res) => {
   try {
     await authorizeGuild(req, req.params.guildId);
-    if (!/^\\d{17,20}$/.test(req.params.ruleId)) return res.status(400).json({ error: 'Invalid AutoMod rule ID.' });
+    if (!/^\d{17,20}$/.test(req.params.ruleId)) return res.status(400).json({ error: 'Invalid AutoMod rule ID.' });
     await discordRequest(`https://discord.com/api/v10/guilds/${req.params.guildId}/auto-moderation/rules/${req.params.ruleId}`, {
       method: 'DELETE', headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
     });
