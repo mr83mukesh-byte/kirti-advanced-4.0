@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } from 'discord.js';
 import { serverFeatureStore } from '../database/serverFeatures.js';
 
@@ -20,7 +21,7 @@ export async function createReactionRolePanel(channel, role, label) {
   if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles) || role.managed || role.position >= botMember.roles.highest.position) {
     throw new Error('KIRTI needs Manage Roles and a role higher than the selected role.');
   }
-  const customId = 'kirti:role:' + role.id;
+  const customId = 'kirti:role:' + randomUUID().replaceAll('-', '').slice(0, 24);
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(ButtonStyle.Secondary),
   );
