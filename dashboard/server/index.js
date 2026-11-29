@@ -149,7 +149,8 @@ async function getCurrentUserGuilds(session, sessionHash) {
     if (guild.owner) return true;
     try {
       const permissions = BigInt(guild.permissions || '0');
-      const dashboardAccess = (1n << 3n) | (1n << 5n) | (1n << 1n) | (1n << 2n) | (1n << 4n) | (1n << 13n) | (1n << 40n);\n      return (permissions & dashboardAccess) !== 0n;
+      const dashboardAccess = (1n << 3n) | (1n << 5n) | (1n << 1n) | (1n << 2n) | (1n << 4n) | (1n << 13n) | (1n << 40n);
+      return (permissions & dashboardAccess) !== 0n;
     } catch {
       return false;
     }
@@ -472,7 +473,7 @@ async function fetchDiscordMember(guildId, userId) {
   }
 }
 async function moderationContext(req, action) {
-  const guild = await authorizeGuild(req, req.params.guildId);
+  const guild = await authorizeGuild(req, req.params.guildId, { allowModeration: true });
   const [roles, actor, bot] = await Promise.all([
     discordRequest(`https://discord.com/api/v10/guilds/${guild.id}/roles`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } }),
     fetchDiscordMember(guild.id, req.dashboardSession.user_id),
@@ -516,7 +517,7 @@ async function moderationTarget(context, targetId) {
 }
 app.get('/api/v1/servers/:guildId/moderation', requireSession, async (req, res) => {
   try {
-    const guild = await authorizeGuild(req, req.params.guildId);
+    const guild = await authorizeGuild(req, req.params.guildId, { allowModeration: true });
     const [actor, roles] = await Promise.all([
       fetchDiscordMember(guild.id, req.dashboardSession.user_id),
       discordRequest(`https://discord.com/api/v10/guilds/${guild.id}/roles`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } }),
