@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { serverFeatureStore } from '../database/serverFeatures.js';
 
 async function findJavaScriptFiles(directory) {
   let entries;
@@ -50,7 +51,19 @@ export async function dispatchPrefixCommand(message, client, prefix = '+') {
   if (!input) return;
   const [name, ...args] = input.split(/\s+/);
   const command = client.prefixCommands?.get(name.toLowerCase()) ?? client.prefixCommandAliases?.get(name.toLowerCase());
-  if (!command) return;
+  if (!command) {
+    try {
+      const response = serverFeatureStore.getCustom(message.guild.id, name.toLowerCase());
+      if (!response) return;
+      const rendered = response.replaceAll('{user}', '<@' + message.author.id + '>')
+        .replaceAll('{username}', message.author.username || 'Member')
+        .replaceAll('{server}', message.guild.name);
+      await message.channel.send({ content: rendered, allowedMentions: { parse: [] } });
+    } catch (error) {
+      console.error('[KIRTI] Custom command lookup failed:', error);
+    }
+    return;
+  }
 
   const userPermissions = command.userPermissions ?? [];
   const botPermissions = command.botPermissions ?? [];
