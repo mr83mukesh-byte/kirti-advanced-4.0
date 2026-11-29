@@ -35,7 +35,7 @@ export async function execute(interaction) {
         '\nContainment timeout: ' + s.timeoutMinutes + ' minutes' +
         '\nAlert channel: ' + (s.alertChannelId ? '<#' + s.alertChannelId + '>' : 'Not set') +
         '\nTrusted users: ' + antiNukeStore.listTrusted(interaction.guild.id).length +
-        '\nMonitors bans, kicks, prunes, channel/role deletions, member role changes, and webhook/integration deletions.' });
+        '\nMonitors bans, kicks, prunes, channel/permission-overwrite/role deletions, and webhook/integration deletions.' });
     }
     if (action === 'enable' && !interaction.appPermissions?.has(PermissionFlagsBits.ViewAuditLog)) return interaction.reply({ content: 'I need View Audit Log permission before Anti-Nuke can be enabled.', ephemeral: true });
     if (action === 'enable' || action === 'disable') {
