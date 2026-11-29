@@ -48,12 +48,7 @@ export async function execute(message, args) {
     if (action === 'avatar' || action === 'background') {
       const value = values.join(' ').trim();
       if (value.toLowerCase() === 'reset') {
-        const current = profileStore.get(message.author.id);
-        const updated = profileStore.set(message.author.id, action === 'avatar' ? 'avatarUrl' : 'backgroundUrl', 'https://cdn.discordapp.com/embed/avatars/0.png');
-        // Clear URL fields through a reset-and-restore operation so no placeholder is persisted.
-        const fields = { displayName: current.displayName, bio: current.bio, theme: current.theme };
-        profileStore.reset(message.author.id);
-        for (const [field, fieldValue] of Object.entries(fields)) if (fieldValue != null) profileStore.set(message.author.id, field, fieldValue);
+        profileStore.set(message.author.id, action === 'avatar' ? 'avatarUrl' : 'backgroundUrl', null);
         return message.reply('Your custom profile ' + action + ' has been removed.');
       }
       profileStore.set(message.author.id, action === 'avatar' ? 'avatarUrl' : 'backgroundUrl', value);
