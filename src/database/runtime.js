@@ -15,7 +15,7 @@ const readRuntime = database.prepare('SELECT status, started_at, last_seen_at FR
 const updateStatus = database.prepare(`
   UPDATE bot_runtime
   SET status = ?,
-      started_at = CASE WHEN ? = 'connected' THEN COALESCE(started_at, ?) ELSE started_at END,
+      started_at = CASE WHEN ? = 'starting' THEN ? WHEN ? = 'connected' THEN COALESCE(started_at, ?) ELSE started_at END,
       last_seen_at = ?
   WHERE singleton = 1
 `);
@@ -30,7 +30,7 @@ export const runtimeStore = Object.freeze({
       throw new TypeError('Invalid bot runtime status.');
     }
     const now = new Date().toISOString();
-    updateStatus.run(status, status, now, now);
+    updateStatus.run(status, status, now, status, now, now);
   },
   touch() {
     touchRuntime.run(new Date().toISOString());
