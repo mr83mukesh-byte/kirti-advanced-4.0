@@ -5,7 +5,6 @@ import { AUTOMOD_PROFILES, detectAutomodProfile } from './automodProfiles.js';
 const messageWindows = new Map();
 const joinWindows = new Map();
 const activeRaidUntil = new Map();
-const quarantinedJoiners = new Set();
 
 const cleanupTimer = setInterval(() => {
   const now = Date.now();
@@ -20,7 +19,6 @@ const cleanupTimer = setInterval(() => {
     else joinWindows.delete(key);
   }
   for (const [guildId, until] of activeRaidUntil) if (until <= now) activeRaidUntil.delete(guildId);
-  for (const key of quarantinedJoiners) if (!key.includes(':')) quarantinedJoiners.delete(key);
 }, 60_000);
 cleanupTimer.unref();
 const INVITE_PATTERN = /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/[\w-]+/i;
@@ -83,9 +81,6 @@ export async function inspectMessage(message) {
 }
 
 async function applyQuarantine(member, settings) {
-  const key = member.guild.id + ':' + member.id;
-  if (quarantinedJoiners.has(key)) return false;
-  quarantinedJoiners.add(key);
   try {
     const role = await member.guild.roles.fetch(settings.quarantineRoleId).catch(() => null);
     const botMember = member.guild.members.me || await member.guild.members.fetchMe().catch(() => null);
@@ -119,8 +114,9 @@ export async function inspectMemberJoin(member) {
 
   const now = Date.now();
   const guildId = member.guild.id;
-  const joins = trimWindow(joinWindows, guildId, now, settings.raidWindowSeconds * 1000);
+  const joins = (joinWindows.get(guildId) ?? []).filter((entry) => now - entry.joinedAt <= settings.raidWindowSeconds * 1000);
   joins.push({ joinedAt: now, member });
+  joinWindows.set(guildId, joins);
   const alreadyActive = (activeRaidUntil.get(guildId) ?? 0) > now;
   const raidDetected = joins.length >= settings.raidJoinThreshold;
   if (raidDetected && !alreadyActive) {
