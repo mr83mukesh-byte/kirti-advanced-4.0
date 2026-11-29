@@ -25,21 +25,33 @@ const client = new Client({
 });
 
 runtimeStore.setStatus('starting');
+let appliedPresence = null;
+function syncPresence() {
+  if (!client.isReady()) return;
+  const desiredPresence = runtimeStore.getPresence();
+  if (desiredPresence !== appliedPresence) {
+    client.user.setPresence({ status: desiredPresence });
+    appliedPresence = desiredPresence;
+    console.info(`[KIRTI] Discord presence updated: ${desiredPresence}.`);
+  }
+}
 client.once('ready', () => {
   runtimeStore.setStatus('connected');
-  const desiredPresence = runtimeStore.getPresence();
-  client.user.setPresence({ status: desiredPresence });
-  console.info(`[KIRTI] Discord gateway connected. Presence: ${desiredPresence}.`);
+  syncPresence();
 });
 client.on('shardDisconnect', () => runtimeStore.setStatus('disconnected'));
 client.on('shardReconnecting', () => runtimeStore.setStatus('reconnecting'));
 client.on('shardResume', () => {
   runtimeStore.setStatus('connected');
-  client.user?.setPresence({ status: runtimeStore.getPresence() });
+  appliedPresence = null;
+  syncPresence();
 });
 const runtimeHeartbeat = setInterval(() => {
-  if (client.isReady()) runtimeStore.touch();
-}, 30_000);
+  if (client.isReady()) {
+    runtimeStore.touch();
+    syncPresence();
+  }
+}, 5_000);
 runtimeHeartbeat.unref();
 
 try {
