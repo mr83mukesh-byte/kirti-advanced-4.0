@@ -47,7 +47,13 @@ test('loads all prefix modules with required metadata and unique names', async (
   const automodNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('am-'));
   assert.equal(automodNames.length, 100);
   assert.equal(new Set(automodNames).size, 100);
-  const economyNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('eco-'));\n  assert.equal(economyNames.length, 300);\n  assert.equal(new Set(economyNames).size, 300);\n  assert.ok(client.prefixCommands.has('eco-balance'));\n  assert.ok(client.prefixCommands.has('eco-daily'));\n  assert.ok(client.prefixCommands.has('eco-admin-give'));\n  assert.equal(client.prefixCommands.size, EXPECTED_COMMAND_NAMES.length + expectedExtra.length + 100 + 300);
+  const economyNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('eco-'));
+  assert.equal(economyNames.length, 300);
+  assert.equal(new Set(economyNames).size, 300);
+  assert.ok(client.prefixCommands.has('eco-balance'));
+  assert.ok(client.prefixCommands.has('eco-daily'));
+  assert.ok(client.prefixCommands.has('eco-admin-give'));
+  assert.equal(client.prefixCommands.size, EXPECTED_COMMAND_NAMES.length + expectedExtra.length + 100 + 300);
   for (const [name, command] of client.prefixCommands) {
     assert.equal(command.name, name);
     assert.equal(typeof command.description, 'string');
