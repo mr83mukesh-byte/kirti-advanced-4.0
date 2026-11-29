@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { loggingStore, LOG_EVENT_TYPES } from '../../src/database/logging.js';
 import { welcomeGoodbyeStore } from '../../src/database/welcomeGoodbye.js';
+import { runtimeStore } from '../../src/database/runtime.js';
 
 const required = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DASHBOARD_REDIRECT_URI', 'DASHBOARD_TOKEN_ENCRYPTION_KEY', 'DISCORD_TOKEN'];
 for (const key of required) {
@@ -411,7 +412,18 @@ app.get('/api/v1/status', requireSession, async (_req, res) => {
     const bot = await discordRequest('https://discord.com/api/v10/users/@me', {
       headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
     });
-    res.set('Cache-Control', 'no-store').json({ api: 'online', bot: { id: bot.id, username: bot.username }, gateway: 'not_reported' });
+    const gateway = runtimeStore.get();
+    const lastSeen = gateway.last_seen_at ? Date.parse(gateway.last_seen_at) : 0;
+    const gatewayStatus = gateway.status === 'connected' && Date.now() - lastSeen <= 90_000
+      ? 'connected'
+      : gateway.status === 'reconnecting' && Date.now() - lastSeen <= 90_000
+        ? 'reconnecting'
+        : 'disconnected';
+    res.set('Cache-Control', 'no-store').json({
+      api: 'online',
+      bot: { id: bot.id, username: bot.username },
+      gateway: { status: gatewayStatus, startedAt: gateway.started_at, lastSeenAt: gateway.last_seen_at },
+    });
   } catch (error) {
     console.error('[KIRTI Dashboard] Bot status lookup failed:', error.message);
     res.status(502).json({ error: 'Unable to verify bot API status.' });
