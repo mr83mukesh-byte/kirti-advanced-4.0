@@ -4,6 +4,8 @@ import Database from 'better-sqlite3';
 import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { loggingStore, LOG_EVENT_TYPES } from '../../src/database/logging.js';
+import { welcomeGoodbyeStore } from '../../src/database/welcomeGoodbye.js';
 
 const required = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DASHBOARD_REDIRECT_URI', 'DASHBOARD_TOKEN_ENCRYPTION_KEY', 'DISCORD_TOKEN'];
 for (const key of required) {
@@ -264,6 +266,148 @@ app.get('/api/v1/servers/:guildId/overview', requireSession, async (req, res) =>
     if (error.status === 403 || error.status === 404) return res.status(409).json({ error: 'KIRTI is not in this server or cannot access it.' });
     console.error('[KIRTI Dashboard] Overview lookup failed:', error.message);
     res.status(502).json({ error: 'Unable to load server overview right now.' });
+  }
+});
+
+
+async function authorizeGuild(req, guildId) {
+  if (!/^\\d{17,20}$/.test(guildId)) {
+    const error = new Error('Invalid server ID.'); error.status = 400; throw error;
+  }
+  const guilds = await getCurrentUserGuilds(req.dashboardSession, req.sessionHash);
+  if (!guilds.some((guild) => guild.id === guildId)) {
+    const error = new Error('Manage Server or Administrator permission is required.'); error.status = 403; throw error;
+  }
+  return discordRequest(`https://discord.com/api/v10/guilds/${guildId}`, {
+    headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+  });
+}
+function routeError(res, error) {
+  const status = [400, 403, 404, 409].includes(error.status) ? error.status : 502;
+  res.status(status).json({ error: status === 502 ? 'Discord could not complete this request.' : error.message });
+}
+function validChannelId(value) {
+  return value == null || (typeof value === 'string' && /^\\d{17,20}$/.test(value));
+}
+
+app.get('/api/v1/servers/:guildId/welcome', requireSession, async (req, res) => {
+  try {
+    await authorizeGuild(req, req.params.guildId);
+    res.set('Cache-Control', 'no-store').json({ settings: welcomeGoodbyeStore.get(req.params.guildId) });
+  } catch (error) { routeError(res, error); }
+});
+app.put('/api/v1/servers/:guildId/welcome', requireSession, async (req, res) => {
+  try {
+    await authorizeGuild(req, req.params.guildId);
+    const body = req.body || {};
+    const allowed = ['welcomeEnabled', 'goodbyeEnabled', 'welcomeChannelId', 'goodbyeChannelId', 'welcomeMessage', 'goodbyeMessage', 'welcomeEmbed'];
+    if (Object.keys(body).some((key) => !allowed.includes(key))) return res.status(400).json({ error: 'Unknown welcome setting.' });
+    for (const key of ['welcomeEnabled', 'goodbyeEnabled', 'welcomeEmbed']) {
+      if (key in body && typeof body[key] !== 'boolean') return res.status(400).json({ error: key + ' must be a boolean.' });
+    }
+    for (const key of ['welcomeChannelId', 'goodbyeChannelId']) {
+      if (key in body && !validChannelId(body[key])) return res.status(400).json({ error: key + ' must be a Discord channel ID or null.' });
+    }
+    for (const key of ['welcomeMessage', 'goodbyeMessage']) {
+      if (key in body && (typeof body[key] !== 'string' || body[key].length > 1500)) return res.status(400).json({ error: key + ' must be text up to 1500 characters.' });
+    }
+    const settings = welcomeGoodbyeStore.save(req.params.guildId, body);
+    res.set('Cache-Control', 'no-store').json({ settings });
+  } catch (error) { routeError(res, error); }
+});
+
+app.get('/api/v1/servers/:guildId/logging', requireSession, async (req, res) => {
+  try {
+    await authorizeGuild(req, req.params.guildId);
+    res.set('Cache-Control', 'no-store').json({
+      channelId: loggingStore.getChannel(req.params.guildId),
+      events: loggingStore.listEvents(req.params.guildId),
+    });
+  } catch (error) { routeError(res, error); }
+});
+app.put('/api/v1/servers/:guildId/logging', requireSession, async (req, res) => {
+  try {
+    await authorizeGuild(req, req.params.guildId);
+    const body = req.body || {};
+    if (Object.keys(body).some((key) => !['channelId', 'events'].includes(key))) return res.status(400).json({ error: 'Unknown logging setting.' });
+    if ('channelId' in body) {
+      if (!validChannelId(body.channelId)) return res.status(400).json({ error: 'Invalid logging channel ID.' });
+      loggingStore.setChannel(req.params.guildId, body.channelId);
+    }
+    if ('events' in body) {
+      if (!body.events || typeof body.events !== 'object' || Array.isArray(body.events)) return res.status(400).json({ error: 'Events must be an object of event booleans.' });
+      for (const [type, enabled] of Object.entries(body.events)) {
+        if (!Object.hasOwn(LOG_EVENT_TYPES, type) || typeof enabled !== 'boolean') return res.status(400).json({ error: 'Invalid logging event setting.' });
+      }
+      for (const [type, enabled] of Object.entries(body.events)) loggingStore.setEnabled(req.params.guildId, type, enabled);
+    }
+    res.set('Cache-Control', 'no-store').json({
+      channelId: loggingStore.getChannel(req.params.guildId),
+      events: loggingStore.listEvents(req.params.guildId),
+    });
+  } catch (error) { routeError(res, error); }
+});
+
+app.get('/api/v1/servers/:guildId/automod', requireSession, async (req, res) => {
+  try {
+    await authorizeGuild(req, req.params.guildId);
+    const rules = await discordRequest(`https://discord.com/api/v10/guilds/${req.params.guildId}/auto-moderation/rules`, {
+      headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+    });
+    res.set('Cache-Control', 'no-store').json({ rules });
+  } catch (error) { routeError(res, error); }
+});
+app.post('/api/v1/servers/:guildId/automod', requireSession, async (req, res) => {
+  try {
+    await authorizeGuild(req, req.params.guildId);
+    const { name, keyword } = req.body || {};
+    if (typeof name !== 'string' || !name.trim() || name.length > 100 || typeof keyword !== 'string' || !keyword.trim() || keyword.length > 60) {
+      return res.status(400).json({ error: 'Provide a rule name (up to 100 characters) and keyword (up to 60 characters).' });
+    }
+    const rule = await discordRequest(`https://discord.com/api/v10/guilds/${req.params.guildId}/auto-moderation/rules`, {
+      method: 'POST',
+      headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: name.trim(), event_type: 1, trigger_type: 1,
+        trigger_metadata: { keyword_filter: [keyword.trim()] },
+        actions: [{ type: 1, metadata: { custom_message: 'Your message was blocked by a server moderation rule.' } }],
+        enabled: true, exempt_roles: [], exempt_channels: [],
+      }),
+    });
+    res.status(201).json({ rule });
+  } catch (error) { routeError(res, error); }
+});
+app.delete('/api/v1/servers/:guildId/automod/:ruleId', requireSession, async (req, res) => {
+  try {
+    await authorizeGuild(req, req.params.guildId);
+    if (!/^\\d{17,20}$/.test(req.params.ruleId)) return res.status(400).json({ error: 'Invalid AutoMod rule ID.' });
+    await discordRequest(`https://discord.com/api/v10/guilds/${req.params.guildId}/auto-moderation/rules/${req.params.ruleId}`, {
+      method: 'DELETE', headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+    });
+    res.status(204).end();
+  } catch (error) { routeError(res, error); }
+});
+
+app.get('/api/v1/servers/:guildId/moderation', requireSession, async (req, res) => {
+  try {
+    const guild = await authorizeGuild(req, req.params.guildId);
+    res.set('Cache-Control', 'no-store').json({
+      server: { id: guild.id, name: guild.name },
+      available: ['ban', 'kick', 'timeout', 'warnings', 'purge', 'slowmode'],
+      execution: 'Use Discord commands; dashboard moderation actions are not enabled until target and bot role-hierarchy checks are implemented.',
+    });
+  } catch (error) { routeError(res, error); }
+});
+
+app.get('/api/v1/status', requireSession, async (_req, res) => {
+  try {
+    const bot = await discordRequest('https://discord.com/api/v10/users/@me', {
+      headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+    });
+    res.set('Cache-Control', 'no-store').json({ api: 'online', bot: { id: bot.id, username: bot.username }, gateway: 'not_reported' });
+  } catch (error) {
+    console.error('[KIRTI Dashboard] Bot status lookup failed:', error.message);
+    res.status(502).json({ error: 'Unable to verify bot API status.' });
   }
 });
 
