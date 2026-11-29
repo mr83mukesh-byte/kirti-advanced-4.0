@@ -54,6 +54,7 @@ const createBirthdayStmt = database.prepare('INSERT INTO birthdays (guild_id, me
 const listBirthdaysStmt = database.prepare('SELECT member_id, month, day FROM birthdays WHERE guild_id = ? ORDER BY month, day');
 const todayBirthdaysStmt = database.prepare('SELECT member_id FROM birthdays WHERE guild_id = ? AND month = ? AND day = ? AND last_announced_year < ?');
 const claimBirthdayStmt = database.prepare('UPDATE birthdays SET last_announced_year = ? WHERE guild_id = ? AND member_id = ? AND last_announced_year < ?');
+const releaseBirthdayClaimStmt = database.prepare('UPDATE birthdays SET last_announced_year = 0 WHERE guild_id = ? AND member_id = ? AND last_announced_year = ?');
 const getStarboardPostStmt = database.prepare('SELECT starboard_message_id FROM starboard_posts WHERE source_message_id = ?');
 const saveStarboardPostStmt = database.prepare('INSERT OR IGNORE INTO starboard_posts (source_message_id, guild_id, starboard_message_id) VALUES (?, ?, ?)');
 
@@ -111,6 +112,7 @@ export const communityStore = Object.freeze({
   listBirthdays(guildId) { return listBirthdaysStmt.all(guildId); },
   birthdaysToday(guildId, month, day, year) { return todayBirthdaysStmt.all(guildId, month, day, year).map((row) => row.member_id); },
   claimBirthday(guildId, memberId, year) { return claimBirthdayStmt.run(year, guildId, memberId, year).changes > 0; },
+  releaseBirthdayClaim(guildId, memberId, year) { return releaseBirthdayClaimStmt.run(guildId, memberId, year).changes > 0; },
   getStarboardPost(messageId) { return getStarboardPostStmt.get(messageId)?.starboard_message_id ?? null; },
   saveStarboardPost(sourceMessageId, guildId, starboardMessageId) { saveStarboardPostStmt.run(sourceMessageId, guildId, starboardMessageId); },
 });
