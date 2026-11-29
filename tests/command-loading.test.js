@@ -12,7 +12,7 @@ const EXPECTED_COMMAND_NAMES = [
   'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
   'info', 'utility', 'math', 'text', 'community-tools',
-];
+].sort();
 
 const EXPECTED_PREFIX_COMMAND_COUNT = 1052;
 
