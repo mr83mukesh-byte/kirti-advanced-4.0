@@ -17,7 +17,7 @@ export const data = new SlashCommandBuilder()
     .addStringOption((o) => o.setName('url').setDescription('Public HTTPS image URL, or "reset"').setRequired(true).setMaxLength(2048)))
   .addSubcommand((s) => s.setName('theme').setDescription('Choose your profile color theme.')
     .addStringOption((o) => o.setName('value').setDescription('Theme').setRequired(true)
-      .addChoices(...profileStore.themes.map((theme) => ({ name: theme, value: theme }))))
+      .addChoices(...profileStore.themes.map((theme) => ({ name: theme, value: theme })))))
   .addSubcommand((s) => s.setName('preview').setDescription('Preview your custom profile.'))
   .addSubcommand((s) => s.setName('reset').setDescription('Reset all your custom profile settings.'));
 
