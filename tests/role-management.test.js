@@ -64,7 +64,7 @@ test('blocks Administrator and permission escalation when assigning roles', asyn
   for (const [id, permission] of [['admin', PermissionFlagsBits.Administrator], ['kick', PermissionFlagsBits.KickMembers]]) {
     const elevated = makeRole(id, 2, new PermissionsBitField([permission]));
     ctx.guild.roles.map.set(id, elevated);
-    await assert.rejects(executeRoleAction('add', ctx, { role: id, member: target }), /cannot assign a role/);
+    await assert.rejects(executeRoleAction('add', ctx, { role: elevated, member: target }), /cannot assign a role/);
   }
 });
 
