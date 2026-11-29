@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { levelStore } from '../database/levels.js';
+import { canSelfAssign } from './serverManagement.js';
 
 const cooldowns = new Map();
 
@@ -46,7 +47,7 @@ export async function awardMessageXp(message) {
   if (botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
     for (const reward of rewards) {
       const role = await message.guild.roles.fetch(reward.role_id).catch(() => null);
-      if (role && !role.managed && role.position < botMember.roles.highest.position) {
+      if (canSelfAssign(role, botMember)) {
         await message.member.roles.add(role, 'KIRTI level reward').catch((error) => console.error('[KIRTI] Level reward failed:', error));
       }
     }
