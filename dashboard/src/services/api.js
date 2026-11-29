@@ -57,6 +57,7 @@ export const api = Object.freeze({
   getOverview: (guildId) => request(`/servers/${encodeURIComponent(guildId)}/overview`),
   logout: () => request('/logout', { method: 'POST' }),
   getModeration: (id) => request(`/servers/${encodeURIComponent(id)}/moderation`),
+  runModeration: (id, action, data) => request(`/servers/${encodeURIComponent(id)}/moderation/${encodeURIComponent(action)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   getAutoMod: (id) => request(`/servers/${encodeURIComponent(id)}/automod`),
   createAutoMod: (id, data) => request(`/servers/${encodeURIComponent(id)}/automod`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   deleteAutoMod: (id, ruleId) => request(`/servers/${encodeURIComponent(id)}/automod/${encodeURIComponent(ruleId)}`, { method: 'DELETE' }),
