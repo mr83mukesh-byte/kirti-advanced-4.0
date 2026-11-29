@@ -181,18 +181,19 @@ export function createEconomyStore(database) {
         return { ok: true, streak: nextStreak };
       })();
     },
-    activity(guildId, userId, action, amount, waitMs) {
+    activity(guildId, userId, action, amount, waitMs, cooldownKey = action) {
       validAmount(amount);
       if (!Number.isSafeInteger(waitMs) || waitMs < 1) throw new RangeError('Invalid cooldown.');
+      if (typeof cooldownKey !== 'string' || !cooldownKey.trim() || cooldownKey.length > 64) throw new TypeError('Invalid activity cooldown key.');
       return database.transaction(() => {
         const now = Date.now();
-        const last = getCd.get(guildId, userId, action)?.last_used_at || 0;
+        const last = getCd.get(guildId, userId, cooldownKey)?.last_used_at || 0;
         if (now - last < waitMs) return { ok: false, left: waitMs - (now - last) };
         mutate(guildId, userId, action, amount, 'Economy activity', row => ({
           ...row, wallet: validBalance(row.wallet + amount, 'wallet'),
           total_earned: validBalance(row.total_earned + amount, 'total earned'),
         }));
-        setCd.run(guildId, userId, action, now);
+        setCd.run(guildId, userId, cooldownKey, now);
         return { ok: true, amount };
       })();
     },
