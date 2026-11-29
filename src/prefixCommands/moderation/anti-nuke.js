@@ -4,7 +4,9 @@ import { antiNukeStore } from '../../database/antiNuke.js';
 export const name = 'anti-nuke';
 export const description = 'Configure audit-log Anti-Nuke monitoring and trusted users.';
 export const category = 'Moderation';
-export const userPermissions = [PermissionFlagsBits.ManageGuild];
+// Permission checks are handled inside execute so the configured bot owner can
+// manage Anti-Nuke in any server, while ordinary users still need ManageGuild.
+export const userPermissions = [];
 
 export async function execute(message, args) {
   if (!message.guild) return;
