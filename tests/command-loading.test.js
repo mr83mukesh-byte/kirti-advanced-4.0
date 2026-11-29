@@ -41,9 +41,16 @@ test('serializes the complete slash deployment payload without deploying it', as
 });
 
 test('loads all prefix modules with required metadata and unique names', async () => {
-  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 15 + 100 + 300);
+  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 15 + 100 + 300 + 600);
   const expectedExtra = ["created","joined","roles","permissions","membercount","servericon","serverbanner","channelinfo","roleinfo","boosts","uptimeseconds","latency","choose","coinflip","dice"];
   for (const name of expectedExtra) assert.ok(client.prefixCommands.has(name), `prefix command +${name} is loaded`);
+  const aiNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('ai-'));
+  assert.equal(aiNames.length, 600);
+  assert.equal(new Set(aiNames).size, 600);
+  assert.ok(client.prefixCommands.has('ai-assistant-help'));
+  assert.ok(client.prefixCommands.has('ai-study-explain'));
+  assert.ok(client.prefixCommands.has('ai-blox-fruits-plan'));
+  assert.ok(client.prefixCommands.has('ai-cybersecurity-checklist'));
   const automodNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('am-'));
   assert.equal(automodNames.length, 100);
   assert.equal(new Set(automodNames).size, 100);
@@ -53,7 +60,7 @@ test('loads all prefix modules with required metadata and unique names', async (
   assert.ok(client.prefixCommands.has('eco-balance'));
   assert.ok(client.prefixCommands.has('eco-daily'));
   assert.ok(client.prefixCommands.has('eco-admin-give'));
-  assert.equal(client.prefixCommands.size, EXPECTED_COMMAND_NAMES.length + expectedExtra.length + 100 + 300);
+  assert.equal(client.prefixCommands.size, EXPECTED_COMMAND_NAMES.length + expectedExtra.length + 100 + 300 + 600);
   for (const [name, command] of client.prefixCommands) {
     assert.equal(command.name, name);
     assert.equal(typeof command.description, 'string');
