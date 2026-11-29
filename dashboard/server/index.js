@@ -540,7 +540,7 @@ app.post('/api/v1/servers/:guildId/moderation/:action', requireSession, async (r
         });
       }
     } else {
-      const channel = await moderationChannel(context, body.channelId, MODERATION_PERMISSIONS[action]);
+      const channel = await moderationChannel(context, body.channelId, MODERATION_PERMISSIONS[action] | (1n << 10n));
       if (action === 'slowmode') {
         const seconds = Number(body.seconds);
         if (!Number.isInteger(seconds) || seconds < 0 || seconds > 21600) return res.status(400).json({ error: 'Slowmode must be 0–21600 seconds.' });
