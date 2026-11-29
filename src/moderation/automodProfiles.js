@@ -26,7 +26,7 @@ export function detectAutomodProfile(key, message) {
   const profile = AUTOMOD_PROFILES[key];
   if (!profile) return false;
   if (key === 'excessive-caps') return content.length >= 25 && (content.match(/[A-Z]/g) ?? []).length / Math.max(1, (content.match(/[A-Za-z]/g) ?? []).length) >= 0.85;
-  if (key === 'emoji-flood') return (content.match(/\\p{Extended_Pictographic}/gu) ?? []).length >= 15;
+  if (key === 'emoji-flood') return (content.match(/\p{Extended_Pictographic}/gu) ?? []).length >= 15;
   if (key === 'attachment-flood') return (message.attachments?.size ?? 0) >= 6;
   if (key === 'duplicate-messages') { const id=message.guild.id+':'+message.author.id; const now=Date.now(); const old=duplicateWindow.get(id); duplicateWindow.set(id,{content,now}); for(const [k,v] of duplicateWindow) if(now-v.now>12000) duplicateWindow.delete(k); return Boolean(old && old.content===content && now-old.now<12000); }
   profile.pattern.lastIndex=0;
