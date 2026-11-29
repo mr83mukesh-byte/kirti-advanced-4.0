@@ -30,7 +30,7 @@ The bot loads slash modules recursively from \`src/commands\`, prefix modules fr
 
 - **Moderation:** ban, kick, timeout, purge, warnings, role management, slowmode, and Discord native AutoMod.
 - **Security (Batch 8):** configurable anti-spam, anti-link and anti-invite deletion; join-burst raid alerts; account-age alerts; staff alert channel; Manage Server configuration checks. Account-age and raid detection alert staff for manual review; they do not automatically kick members.
-- **Tickets (Batch 11):** private ticket channels, staff role access, optional category, panel button, close button, and text transcripts. Transcript export currently includes the latest 100 messages.
+- **Tickets (Batch 11):** private ticket channels, staff role access, optional category, panel button, close button, and text transcripts. Transcript export fetches up to the latest 1,000 messages.
 - **Server management (Batch 12):** reaction-role buttons, autorole, custom prefix commands, configurable prefix, scheduled announcements, nickname changes, and member role updates.
 - **Leveling (Batch 13):** message XP with a cooldown, configurable XP multiplier, profiles, top-10 leaderboard, level-up messages, and role rewards.
 - **Community (Batch 14):** giveaways with automatic end and random winner, suggestion submission and staff review, polls, starboard, birthday announcements, and coinflip/dice/8-ball/choice games.
