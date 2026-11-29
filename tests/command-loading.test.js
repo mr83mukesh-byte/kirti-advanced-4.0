@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { levelFromXp } from '../src/features/levels.js';
 
 const EXPECTED_COMMAND_NAMES = [
-  'automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite',
+  'anti-nuke', 'automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite',
   'kick', 'level', 'logging', 'ping', 'poll', 'purge', 'role', 'say', 'security',
   'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
@@ -99,7 +99,7 @@ test('prefix dispatcher enforces configured user permissions', async () => {
 test('loads all event modules without duplicate event names', async () => {
   const client = new EventEmitter();
   const count = await loadEvents(client);
-  assert.equal(count, 20);
+  assert.equal(count, 21);
   assert.equal(client.listenerCount('ready'), 1);
   assert.equal(client.listenerCount('messageReactionAdd'), 1);
 });
