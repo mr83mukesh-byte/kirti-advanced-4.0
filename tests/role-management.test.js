@@ -26,6 +26,7 @@ function collection(items = []) {
 function context() {
   const guild = { id: 'guild', ownerId: 'owner' };
   const roles = collection();
+  roles.cache = roles;
   roles.fetch = async (id) => id ? (roles.get(id) ?? null) : roles;
   roles.create = async (data) => { guild.lastCreatedRole = data; return makeRole('new-role', 1); };
   const members = collection();
@@ -53,7 +54,7 @@ test('rejects everyone, managed roles, and actor/bot hierarchy violations', () =
   assert.throws(() => assertRoleIsManageable({ ...ctx, role: makeRole('guild', 0) }), /@everyone/);
   assert.throws(() => assertRoleIsManageable({ ...ctx, role: makeRole('managed', 2, new PermissionsBitField(), { managed: true }) }), /Integration-managed/);
   assert.throws(() => assertRoleIsManageable({ ...ctx, role: makeRole('actor-high', 5) }), /below your highest/);
-  assert.throws(() => assertRoleIsManageable({ ...ctx, role: makeRole('bot-high', 10) }), /My highest role must be above/);
+  assert.throws(() => assertRoleIsManageable({ ...ctx, actor: member('owner', 20, new PermissionsBitField()), role: makeRole('bot-high', 10) }), /My highest role must be above/);
 });
 
 test('blocks Administrator and permission escalation when assigning roles', async () => {
