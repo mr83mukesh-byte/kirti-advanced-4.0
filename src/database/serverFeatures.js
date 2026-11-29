@@ -2,7 +2,7 @@ import { database } from './index.js';
 
 database.exec([
   'CREATE TABLE IF NOT EXISTS server_settings (',
-  'guild_id TEXT PRIMARY KEY, prefix TEXT NOT NULL DEFAULT \\'+\\', autorole_id TEXT,',
+  "guild_id TEXT PRIMARY KEY, prefix TEXT NOT NULL DEFAULT '+', autorole_id TEXT,",
   "updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
   ');',
   'CREATE TABLE IF NOT EXISTS custom_commands (',
