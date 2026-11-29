@@ -38,7 +38,7 @@ async function executeTask(message, domain, task, args) {
   await message.channel.sendTyping().catch(() => {});
   try {
     const result = await requestAiAssistant({ domain, task, prompt });
-    const safeText = result.replace(/@everyone|@here/g, '@\u200b$&').slice(0, 1_900);
+    const safeText = result.replace(/@(everyone|here)/g, '@\u200b$1').slice(0, 1_900);
     await message.reply({ content: safeText || 'The AI provider returned an empty response.', allowedMentions: { parse: [] } });
   } catch (error) {
     const response = error.code === 'AI_NOT_CONFIGURED'
