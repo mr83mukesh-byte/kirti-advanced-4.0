@@ -1,5 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { serverFeatureStore } from '../database/serverFeatures.js';
+import { communityStore } from '../database/community.js';
 import { announceBirthdays, endDueGiveaways } from '../features/community.js';
 
 export const name = 'ready';
