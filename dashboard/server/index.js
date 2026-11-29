@@ -617,6 +617,7 @@ app.get('/api/v1/status', requireSession, async (_req, res) => {
       api: 'online',
       bot: { id: bot.id, username: bot.username },
       gateway: { status: gatewayStatus, startedAt: gateway.started_at, lastSeenAt: gateway.last_seen_at },
+      presence: runtimeStore.getPresence(),
     });
   } catch (error) {
     console.error('[KIRTI Dashboard] Bot status lookup failed:', error.message);
