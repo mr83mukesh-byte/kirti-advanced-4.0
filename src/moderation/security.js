@@ -1,5 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
-import { securityStore } from '../database/security.js';
+import { securityStore, automodProfileStore } from '../database/security.js';
+import { AUTOMOD_PROFILES, detectAutomodProfile } from './automodProfiles.js';
 
 const messageWindows = new Map();
 const joinWindows = new Map();
@@ -48,6 +49,12 @@ export async function inspectMessage(message) {
 
   const content = message.content ?? '';
   let reason = null;
+  if (!message.member.permissions?.has(PermissionFlagsBits.ManageMessages) && message.guild.ownerId !== message.author.id) {
+    for (const profile of Object.values(AUTOMOD_PROFILES)) {
+      if (!automodProfileStore.isEnabled(message.guild.id, profile.key)) continue;
+      if (detectAutomodProfile(profile.key, message)) { reason = 'AutoMod filter: ' + profile.label + '.'; break; }
+    }
+  }
   if (settings.antiInvites && INVITE_PATTERN.test(content)) reason = 'Discord invite links are disabled.';
   else if (settings.antiLinks && LINK_PATTERN.test(content)) reason = 'Links are disabled.';
   if (!reason && settings.antiSpam) {
