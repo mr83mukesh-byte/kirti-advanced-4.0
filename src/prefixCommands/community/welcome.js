@@ -1,4 +1,4 @@
-import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { welcomeGoodbyeStore } from '../../database/welcomeGoodbye.js';
 
 export const name = 'welcome';
@@ -9,18 +9,32 @@ export const botPermissions = [PermissionFlagsBits.ViewChannel, PermissionFlagsB
 
 const CHANNEL_ID = /^\d{17,20}$/;
 
+function userError(message) {
+  const error = new Error(message);
+  error.userFacing = true;
+  return error;
+}
+
 function validateTemplate(template) {
-  if (typeof template !== 'string' || !template.trim()) throw new Error('The message template cannot be empty.');
-  if (template.trim().length > 2000) throw new Error('The message template must be 2000 characters or fewer.');
+  if (typeof template !== 'string' || !template.trim()) throw userError('The message template cannot be empty.');
+  if (template.trim().length > 2000) throw userError('The message template must be 2000 characters or fewer.');
   return template.trim();
+}
+
+function validateChannel(channel, guild) {
+  if (!channel || channel.guildId !== guild.id
+    || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) {
+    throw userError('Choose a text or announcement channel in this server. Threads and other channel types are not supported.');
+  }
+  return channel;
 }
 
 export async function execute(message, args) {
   if (!message.guild) return;
   const [action = 'status', ...rest] = args;
-  const settings = welcomeGoodbyeStore.get(message.guild.id);
 
   try {
+    const settings = welcomeGoodbyeStore.get(message.guild.id);
     if (action === 'status') {
       const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Welcome & Goodbye settings')
         .addFields(
@@ -29,45 +43,52 @@ export async function execute(message, args) {
           { name: 'Welcome embed', value: settings.welcomeEmbed ? 'Enabled' : 'Disabled', inline: true },
           { name: 'Goodbye', value: settings.goodbyeEnabled ? 'Enabled' : 'Disabled', inline: true },
           { name: 'Goodbye channel', value: settings.goodbyeChannelId ? `<#${settings.goodbyeChannelId}>` : 'Not set', inline: true },
+          { name: 'Welcome template', value: settings.welcomeMessage.slice(0, 1024), inline: false },
+          { name: 'Goodbye template', value: settings.goodbyeMessage.slice(0, 1024), inline: false },
         );
       return message.reply({ embeds: [embed] });
     }
 
     if (action === 'welcome-channel' || action === 'goodbye-channel') {
-      const channelId = rest[0]?.match(/^<#(\d{17,20)}>$/)?.[1] ?? rest[0];
-      if (!CHANNEL_ID.test(channelId ?? '') ) return message.reply('Usage: `+welcome welcome-channel <#channel>` or a numeric channel ID.');
-      const channel = await message.guild.channels.fetch(channelId);
-      if (!channel || !channel.isTextBased()) return message.reply('The configured channel must be a text or announcement channel.');
-      if (action === 'welcome-channel') welcomeGoodbyeStore.save(message.guild.id, { welcomeChannelId: channelId });
-      else welcomeGoodbyeStore.save(message.guild.id, { goodbyeChannelId: channelId });
-      return message.reply(`${action === 'welcome-channel' ? 'Welcome' : 'Goodbye'} channel saved as <#${channelId}>.`);
+      const channelId = rest[0]?.match(/^<#(\d{17,20})>$/)?.[1] ?? rest[0];
+      if (!CHANNEL_ID.test(channelId ?? '')) throw userError('Usage: `+welcome welcome-channel <#channel>` or a numeric channel ID.');
+      const channel = validateChannel(await message.guild.channels.fetch(channelId), message.guild);
+      welcomeGoodbyeStore.save(message.guild.id, action === 'welcome-channel'
+        ? { welcomeChannelId: channel.id }
+        : { goodbyeChannelId: channel.id });
+      return message.reply(`${action === 'welcome-channel' ? 'Welcome' : 'Goodbye'} channel saved as <#${channel.id}>.`);
     }
 
     if (action === 'welcome-message' || action === 'goodbye-message') {
       const template = validateTemplate(rest.join(' '));
-      if (action === 'welcome-message') welcomeGoodbyeStore.save(message.guild.id, { welcomeMessage: template });
-      else welcomeGoodbyeStore.save(message.guild.id, { goodbyeMessage: template });
+      welcomeGoodbyeStore.save(message.guild.id, action === 'welcome-message'
+        ? { welcomeMessage: template }
+        : { goodbyeMessage: template });
       return message.reply(`${action === 'welcome-message' ? 'Welcome' : 'Goodbye'} template saved.`);
     }
 
     if (action === 'welcome-enable' || action === 'goodbye-enable') {
-      if (!['on', 'off'].includes(rest[0]?.toLowerCase())) return message.reply('Usage: `+welcome welcome-enable on|off` or `+welcome goodbye-enable on|off`.');
+      if (!['on', 'off'].includes(rest[0]?.toLowerCase())) {
+        throw userError('Usage: `+welcome welcome-enable on|off` or `+welcome goodbye-enable on|off`.');
+      }
       const enabled = rest[0].toLowerCase() === 'on';
-      if (action === 'welcome-enable') welcomeGoodbyeStore.save(message.guild.id, { welcomeEnabled: enabled });
-      else welcomeGoodbyeStore.save(message.guild.id, { goodbyeEnabled: enabled });
+      welcomeGoodbyeStore.save(message.guild.id, action === 'welcome-enable'
+        ? { welcomeEnabled: enabled }
+        : { goodbyeEnabled: enabled });
       return message.reply(`${action === 'welcome-enable' ? 'Welcome' : 'Goodbye'} messages ${enabled ? 'enabled' : 'disabled'}.`);
     }
 
     if (action === 'welcome-embed') {
-      if (!['on', 'off'].includes(rest[0]?.toLowerCase())) return message.reply('Usage: `+welcome welcome-embed on|off`.');
+      if (!['on', 'off'].includes(rest[0]?.toLowerCase())) throw userError('Usage: `+welcome welcome-embed on|off`.');
       const enabled = rest[0].toLowerCase() === 'on';
       welcomeGoodbyeStore.save(message.guild.id, { welcomeEmbed: enabled });
       return message.reply(`Welcome embed ${enabled ? 'enabled' : 'disabled'}.`);
     }
 
-    return message.reply('Usage: `+welcome status|welcome-channel|goodbye-channel|welcome-message|goodbye-message|welcome-enable|goodbye-enable|welcome-embed`');
+    throw userError('Usage: `+welcome status|welcome-channel|goodbye-channel|welcome-message|goodbye-message|welcome-enable|goodbye-enable|welcome-embed`');
   } catch (error) {
-    console.error('[KIRTI] Prefix welcome configuration failed:', error);
-    return message.reply('Could not save the welcome configuration. Please try again.');
+    if (!error?.userFacing) console.error('[KIRTI] Prefix welcome configuration failed:', error);
+    return message.reply(error?.userFacing ? error.message : 'Could not load or save the welcome configuration. Please try again.')
+      .catch((replyError) => console.error('[KIRTI] Could not send welcome configuration response:', replyError));
   }
 }

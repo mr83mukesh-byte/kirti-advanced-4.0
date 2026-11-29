@@ -4,7 +4,7 @@ database.exec(`
   CREATE TABLE IF NOT EXISTS welcome_goodbye_settings (
     guild_id TEXT PRIMARY KEY,
     welcome_enabled INTEGER NOT NULL DEFAULT 0 CHECK(welcome_enabled IN (0, 1)),
-    goodbye_enabled INTEGER NOT EXISTS 0 CHECK(goodbye_enabled IN (0, 1)),
+    goodbye_enabled INTEGER NOT NULL DEFAULT 0 CHECK(goodbye_enabled IN (0, 1)),
     welcome_channel_id TEXT,
     goodbye_channel_id TEXT,
     welcome_message TEXT,

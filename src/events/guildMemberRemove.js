@@ -1,3 +1,4 @@
+import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { welcomeGoodbyeStore } from '../database/welcomeGoodbye.js';
 
 export const name = 'guildMemberRemove';
@@ -24,10 +25,12 @@ export async function execute(client, member) {
 
   try {
     const channel = await member.guild.channels.fetch(settings.goodbyeChannelId);
-    if (!channel?.isTextBased()) return;
+    if (!channel || channel.guildId !== member.guild.id
+      || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) return;
     const botMember = member.guild.members.me;
+    const requiredPermissions = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages;
     const permissions = botMember ? channel.permissionsFor(botMember) : null;
-    if (!permissions?.has(['ViewChannel', 'SendMessages'])) return;
+    if (!permissions?.has(requiredPermissions)) return;
 
     const content = renderTemplate(settings.goodbyeMessage, member);
     await channel.send({ content, allowedMentions: { parse: [] } });

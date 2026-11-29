@@ -1,4 +1,4 @@
-import { EmbedBuilder, PermissionFlagsBits, ChannelType, SlashCommandBuilder } from 'discord.js';
+import { ChannelType, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { welcomeGoodbyeStore } from '../../database/welcomeGoodbye.js';
 
 export const category = 'Community';
@@ -25,10 +25,24 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName('welcome-embed').setDescription('Enable or disable the welcome embed.')
     .addBooleanOption((option) => option.setName('enabled').setDescription('Whether welcome messages use an embed').setRequired(true)));
 
+function userError(message) {
+  const error = new Error(message);
+  error.userFacing = true;
+  return error;
+}
+
 function validateTemplate(template) {
-  if (typeof template !== 'string' || !template.trim()) throw new Error('The message template cannot be empty.');
-  if (template.trim().length > 2000) throw new Error('The message template must be 2000 characters or fewer.');
+  if (typeof template !== 'string' || !template.trim()) throw userError('The message template cannot be empty.');
+  if (template.trim().length > 2000) throw userError('The message template must be 2000 characters or fewer.');
   return template.trim();
+}
+
+function validateChannel(channel, guild) {
+  if (!channel || channel.guildId !== guild.id
+    || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) {
+    throw userError('Choose a text or announcement channel in this server. Threads and other channel types are not supported.');
+  }
+  return channel;
 }
 
 export async function execute(interaction) {
@@ -51,35 +65,27 @@ export async function execute(interaction) {
       return interaction.reply({ embeds: [embed], ephemeral: true });
     }
 
-    if (sub === 'welcome-channel') {
-      const channel = interaction.options.getChannel('channel', true);
-      welcomeGoodbyeStore.save(interaction.guild.id, { welcomeChannelId: channel.id });
-      return interaction.reply({ content: `Welcome channel saved as ${channel}.`, ephemeral: true });
+    if (sub === 'welcome-channel' || sub === 'goodbye-channel') {
+      const channel = validateChannel(interaction.options.getChannel('channel', true), interaction.guild);
+      welcomeGoodbyeStore.save(interaction.guild.id, sub === 'welcome-channel'
+        ? { welcomeChannelId: channel.id }
+        : { goodbyeChannelId: channel.id });
+      const label = sub === 'welcome-channel' ? 'Welcome' : 'Goodbye';
+      return interaction.reply({ content: `${label} channel saved as ${channel}.`, ephemeral: true });
     }
-    if (sub === 'goodbye-channel') {
-      const channel = interaction.options.getChannel('channel', true);
-      welcomeGoodbyeStore.save(interaction.guild.id, { goodbyeChannelId: channel.id });
-      return interaction.reply({ content: `Goodbye channel saved as ${channel}.`, ephemeral: true });
-    }
-    if (sub === 'welcome-message') {
+    if (sub === 'welcome-message' || sub === 'goodbye-message') {
       const template = validateTemplate(interaction.options.getString('template', true));
-      welcomeGoodbyeStore.save(interaction.guild.id, { welcomeMessage: template });
-      return interaction.reply({ content: 'Welcome template saved.', ephemeral: true });
+      welcomeGoodbyeStore.save(interaction.guild.id, sub === 'welcome-message'
+        ? { welcomeMessage: template }
+        : { goodbyeMessage: template });
+      return interaction.reply({ content: `${sub === 'welcome-message' ? 'Welcome' : 'Goodbye'} template saved.`, ephemeral: true });
     }
-    if (sub === 'goodbye-message') {
-      const template = validateTemplate(interaction.options.getString('template', true));
-      welcomeGoodbyeStore.save(interaction.guild.id, { goodbyeMessage: template });
-      return interaction.reply({ content: 'Goodbye template saved.', ephemeral: true });
-    }
-    if (sub === 'welcome-enable') {
+    if (sub === 'welcome-enable' || sub === 'goodbye-enable') {
       const enabled = interaction.options.getBoolean('enabled', true);
-      welcomeGoodbyeStore.save(interaction.guild.id, { welcomeEnabled: enabled });
-      return interaction.reply({ content: `Welcome messages ${enabled ? 'enabled' : 'disabled'}.`, ephemeral: true });
-    }
-    if (sub === 'goodbye-enable') {
-      const enabled = interaction.options.getBoolean('enabled', true);
-      welcomeGoodbyeStore.save(interaction.guild.id, { goodbyeEnabled: enabled });
-      return interaction.reply({ content: `Goodbye messages ${enabled ? 'enabled' : 'disabled'}.`, ephemeral: true });
+      welcomeGoodbyeStore.save(interaction.guild.id, sub === 'welcome-enable'
+        ? { welcomeEnabled: enabled }
+        : { goodbyeEnabled: enabled });
+      return interaction.reply({ content: `${sub === 'welcome-enable' ? 'Welcome' : 'Goodbye'} messages ${enabled ? 'enabled' : 'disabled'}.`, ephemeral: true });
     }
     if (sub === 'welcome-embed') {
       const enabled = interaction.options.getBoolean('enabled', true);
@@ -87,6 +93,10 @@ export async function execute(interaction) {
       return interaction.reply({ content: `Welcome embed ${enabled ? 'enabled' : 'disabled'}.`, ephemeral: true });
     }
   } catch (error) {
-    return interaction.reply({ content: error?.userFacing ? error.message : 'Could not save the welcome configuration. Please try again.', ephemeral: true });
+    console.error('[KIRTI] Welcome configuration failed:', error);
+    return interaction.reply({
+      content: error?.userFacing ? error.message : 'Could not load or save the welcome configuration. Please try again.',
+      ephemeral: true,
+    });
   }
 }
