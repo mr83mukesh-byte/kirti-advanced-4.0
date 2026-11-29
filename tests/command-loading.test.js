@@ -11,7 +11,10 @@ const EXPECTED_COMMAND_NAMES = [
   'kick', 'level', 'logging', 'ping', 'poll', 'profile', 'purge', 'role', 'say', 'security',
   'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
+  'info', 'utility', 'math', 'text', 'community-tools',
 ];
+
+const EXPECTED_PREFIX_COMMAND_COUNT = 1052;
 
 const client = {
   ws: { ping: 38 },
@@ -38,10 +41,20 @@ test('serializes the complete slash deployment payload without deploying it', as
     assert.equal(typeof command.description, 'string');
     assert.ok(command.description.length > 0);
   }
+  const byName = new Map(payload.map((command) => [command.name, command]));
+  for (const [name, expected] of Object.entries({
+    math: ['add', 'subtract', 'multiply', 'divide', 'power', 'remainder', 'percentage', 'average', 'minimum', 'maximum', 'round', 'square-root', 'absolute', 'factorial'],
+    text: ['uppercase', 'lowercase', 'titlecase', 'reverse', 'trim', 'word-count', 'character-count', 'line-count', 'deduplicate-lines', 'sort-lines', 'replace', 'slug', 'word-frequency'],
+    'community-tools': ['would-you-rather', 'icebreaker', 'compliment', 'rps', 'team-split', 'number-guess', 'daily-question', 'random-color', 'fortune-cookie'],
+  })) {
+    const command = byName.get(name);
+    assert.ok(command, `/${name} is registered`);
+    assert.deepEqual(command.options.map((option) => option.name), expected);
+  }
 });
 
 test('loads all prefix modules with required metadata and unique names', async () => {
-  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 15 + 100 + 300 + 600);
+  assert.equal(await loadPrefixCommands(client), EXPECTED_PREFIX_COMMAND_COUNT);
   const expectedExtra = ["created","joined","roles","permissions","membercount","servericon","serverbanner","channelinfo","roleinfo","boosts","uptimeseconds","latency","choose","coinflip","dice"];
   for (const name of expectedExtra) assert.ok(client.prefixCommands.has(name), `prefix command +${name} is loaded`);
   const aiNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('ai-'));
@@ -60,7 +73,7 @@ test('loads all prefix modules with required metadata and unique names', async (
   assert.ok(client.prefixCommands.has('eco-balance'));
   assert.ok(client.prefixCommands.has('eco-daily'));
   assert.ok(client.prefixCommands.has('eco-admin-give'));
-  assert.equal(client.prefixCommands.size, EXPECTED_COMMAND_NAMES.length + expectedExtra.length + 100 + 300 + 600);
+  assert.equal(client.prefixCommands.size, EXPECTED_PREFIX_COMMAND_COUNT);
   for (const [name, command] of client.prefixCommands) {
     assert.equal(command.name, name);
     assert.equal(typeof command.description, 'string');
