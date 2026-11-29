@@ -42,6 +42,10 @@ db.exec(`
 const insertState = db.prepare('INSERT INTO dashboard_oauth_states (state_hash, code_verifier, expires_at) VALUES (?, ?, ?)');
 const takeState = db.prepare('SELECT code_verifier, expires_at FROM dashboard_oauth_states WHERE state_hash = ?');
 const deleteState = db.prepare('DELETE FROM dashboard_oauth_states WHERE state_hash = ?');
+const consumeState = db.transaction((stateHash) => {
+  const stored = consumeState(stateHash);
+  return stored;
+});
 const insertSession = db.prepare(`INSERT INTO dashboard_sessions
   (session_hash, user_id, username, global_name, avatar, access_token, refresh_token, token_expires_at, expires_at, created_at)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -81,7 +85,10 @@ function getCookie(req, name) {
   for (const part of raw.split(';')) {
     const index = part.indexOf('=');
     if (index < 0) continue;
-    if (part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim());
+    if (part.slice(0, index).trim() === name) {
+      try { return decodeURIComponent(part.slice(index + 1).trim()); }
+      catch { return null; }
+    }
   }
   return null;
 }
@@ -330,15 +337,15 @@ app.put('/api/v1/servers/:guildId/logging', requireSession, async (req, res) => 
     await authorizeGuild(req, req.params.guildId);
     const body = req.body || {};
     if (Object.keys(body).some((key) => !['channelId', 'events'].includes(key))) return res.status(400).json({ error: 'Unknown logging setting.' });
-    if ('channelId' in body) {
-      if (!validChannelId(body.channelId)) return res.status(400).json({ error: 'Invalid logging channel ID.' });
-      loggingStore.setChannel(req.params.guildId, body.channelId);
-    }
+    if ('channelId' in body && !validChannelId(body.channelId)) return res.status(400).json({ error: 'Invalid logging channel ID.' });
     if ('events' in body) {
       if (!body.events || typeof body.events !== 'object' || Array.isArray(body.events)) return res.status(400).json({ error: 'Events must be an object of event booleans.' });
       for (const [type, enabled] of Object.entries(body.events)) {
         if (!Object.hasOwn(LOG_EVENT_TYPES, type) || typeof enabled !== 'boolean') return res.status(400).json({ error: 'Invalid logging event setting.' });
       }
+    }
+    if ('channelId' in body) loggingStore.setChannel(req.params.guildId, body.channelId);
+    if ('events' in body) {
       for (const [type, enabled] of Object.entries(body.events)) loggingStore.setEnabled(req.params.guildId, type, enabled);
     }
     res.set('Cache-Control', 'no-store').json({
