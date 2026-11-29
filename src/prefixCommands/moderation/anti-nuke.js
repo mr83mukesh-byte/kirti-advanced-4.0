@@ -7,7 +7,6 @@ export const category = 'Moderation';
 // Permission checks are handled inside execute so the configured bot owner can
 // manage Anti-Nuke in any server, while ordinary users still need ManageGuild.
 export const userPermissions = [];
-export const botPermissions = [PermissionFlagsBits.ViewAuditLog];
 
 export async function execute(message, args) {
   if (!message.guild) return;
@@ -21,6 +20,7 @@ export async function execute(message, args) {
       const s = antiNukeStore.get(message.guild.id);
       return message.reply('Anti-Nuke in this server: **' + (s.enabled ? 'ON' : 'OFF') + '**.');
     }
+    if (ownerAction === 'on' && !message.guild.members.me?.permissions?.has(PermissionFlagsBits.ViewAuditLog)) return message.reply('I need View Audit Log permission before Anti-Nuke can be enabled.');
     if (ownerAction === 'on' || ownerAction === 'off') {
       const s = antiNukeStore.save(message.guild.id, { enabled: ownerAction === 'on' });
       return message.reply('Bot-owner control: Anti-Nuke is now **' + (s.enabled ? 'ON' : 'OFF') + '** in **' + message.guild.name + '**.');
@@ -43,6 +43,7 @@ export async function execute(message, args) {
         'Trusted users: ' + antiNukeStore.listTrusted(message.guild.id).length,
       ].join('\n'));
     }
+    if (action === 'enable' && !message.guild.members.me?.permissions?.has(PermissionFlagsBits.ViewAuditLog)) return message.reply('I need View Audit Log permission before Anti-Nuke can be enabled.');
     if (action === 'enable' || action === 'disable') {
       const s = antiNukeStore.save(message.guild.id, { enabled: action === 'enable' });
       return message.reply('Anti-Nuke is now **' + (s.enabled ? 'ENABLED' : 'DISABLED') + '**.');
