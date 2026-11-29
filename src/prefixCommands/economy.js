@@ -39,7 +39,7 @@ const setCd=database.prepare('INSERT INTO economy_cooldowns(guild_id,user_id,act
 const getItems=database.prepare('SELECT item_key,quantity FROM economy_inventory WHERE guild_id=? AND user_id=? AND quantity>0 ORDER BY item_key');
 const getItem=database.prepare('SELECT quantity FROM economy_inventory WHERE guild_id=? AND user_id=? AND item_key=?');
 const setItem=database.prepare('INSERT INTO economy_inventory(guild_id,user_id,item_key,quantity) VALUES(?,?,?,?) ON CONFLICT(guild_id,user_id,item_key) DO UPDATE SET quantity=excluded.quantity');
-const top=database.prepare('SELECT user_id,wallet,bank,wallet+bank AS networth FROM economy_accounts WHERE guild_id=? ORDER BY networth DESC LIMIT 10');
+const top=database.prepare('SELECT user_id,wallet,bank,wallet+bank AS networth FROM economy_accounts WHERE guild_id=? ORDER BY networth DESC LIMIT 10');\nconst bottom=database.prepare('SELECT user_id,wallet,bank,wallet+bank AS networth FROM economy_accounts WHERE guild_id=? ORDER BY networth ASC LIMIT 10');
 const history=database.prepare('SELECT action,amount,note FROM economy_transactions WHERE guild_id=? AND user_id=? ORDER BY id DESC LIMIT 8');
 function account(g,u){ensure.run(g,u);return get.get(g,u);}
 const mutate=database.transaction((g,u,action,amount,note,fn)=>{const r=account(g,u),n=fn(r);if(!Number.isSafeInteger(n.wallet)||n.wallet<0||!Number.isSafeInteger(n.bank)||n.bank<0)throw new RangeError('Insufficient funds.');save.run(n.wallet,n.bank,n.total_earned,n.total_spent,n.daily_streak,n.last_daily_at,g,u);log.run(g,u,action,amount,note||'');return n;});
@@ -47,14 +47,14 @@ const store={
  get:account,
  reward(g,u,a,n,note=''){return mutate(g,u,a,n,note,r=>({...r,wallet:r.wallet+n,total_earned:r.total_earned+n}));},
  spend(g,u,a,n,note=''){return mutate(g,u,a,-n,note,r=>({...r,wallet:r.wallet-n,total_spent:r.total_spent+n}));},
- transfer(g,u,t,n){database.transaction(()=>{mutate(g,u,'transfer-out',-n,'To '+t,r=>({...r,wallet:r.wallet-n,total_spent:r.total_spent+n}));mutate(g,t,'transfer-in',n,'From '+u,r=>({...r,wallet:r.wallet+n,total_earned:r.total_earned+n}));})();},
+ transfer(g,u,t,n){if(u===t||!Number.isSafeInteger(n)||n<1||n>1000000)throw new RangeError('Invalid transfer.');database.transaction(()=>{mutate(g,u,'transfer-out',-n,'To '+t,r=>({...r,wallet:r.wallet-n,total_spent:r.total_spent+n}));mutate(g,t,'transfer-in',n,'From '+u,r=>({...r,wallet:r.wallet+n,total_earned:r.total_earned+n}));})();},
  claim(g,u,a,n,wait,streak=false){const now=Date.now(),last=getCd.get(g,u,a)?.last_used_at||0;if(now-last<wait)return{ok:false,left:wait-(now-last)};const r=account(g,u),s=streak?(now-r.last_daily_at<=172800000?r.daily_streak+1:1):r.daily_streak;mutate(g,u,a,n,'Timed reward',x=>({...x,wallet:x.wallet+n,total_earned:x.total_earned+n,daily_streak:s,last_daily_at:streak?now:x.last_daily_at}));setCd.run(g,u,a,now);return{ok:true,streak:s};},
  cooldown(g,u,a){return getCd.get(g,u,a)?.last_used_at||0;},
  setCooldown(g,u,a){setCd.run(g,u,a,Date.now());},
  items(g,u){account(g,u);return getItems.all(g,u);},
  item(g,u,k){return getItem.get(g,u,k)?.quantity||0;},
  changeItem(g,u,k,d){const n=this.item(g,u,k)+d;if(!Number.isInteger(n)||n<0||n>1000000)throw new RangeError('Insufficient items.');setItem.run(g,u,k,n);},
- top(g){return top.all(g);},history(g,u){return history.all(g,u);}
+ top(g){return top.all(g);},bottom(g){return bottom.all(g);},history(g,u){return history.all(g,u);}
 };
 const ITEMS={apple:[12,5],bread:[25,10],fishing_rod:[250,90],pickaxe:[300,110],backpack:[500,180],lantern:[180,60],compass:[220,80],trophy:[1000,350],flower:[15,5],crystal:[400,140],potion:[150,50],toolkit:[350,120]};
 const CLAIMS={daily:[100,86400000,true],weekly:[600,604800000,false],monthly:[2500,2592000000,false],beg:[15,3600000,false],collect:[20,1800000,false],claim:[20,3600000,false]};
@@ -65,7 +65,7 @@ const reply=(m,t)=>m.reply({content:t,allowedMentions:{parse:[]}});
 async function run(name,message,args){
  const g=message.guild.id,u=message.author.id,a=name.slice(4),r=store.get(g,u),target=message.mentions.users.first();
  if(['balance','wallet','bank','profile','stats','networth'].includes(a))return reply(message,'**'+message.author.username+' — Economy**\nWallet: **'+fmt(r.wallet)+'**\nBank: **'+fmt(r.bank)+'**\nNet worth: **'+fmt(r.wallet+r.bank)+'**\nEarned: **'+fmt(r.total_earned)+'**\nSpent: **'+fmt(r.total_spent)+'**\nDaily streak: **'+r.daily_streak+'**');
- if(['leaderboard','top','rich','poor'].includes(a)){const rows=store.top(g);if(a==='poor')rows.reverse();return reply(message,'**Server economy leaderboard**\n'+(rows.map((x,i)=>(i+1)+'. <@'+x.user_id+'> — **'+fmt(x.networth)+'**').join('\n')||'No accounts yet.'));}
+ if(['leaderboard','top','rich','poor'].includes(a)){const rows=a==='poor'?store.bottom(g):store.top(g);return reply(message,'**Server economy leaderboard**\n'+(rows.map((x,i)=>(i+1)+'. <@'+x.user_id+'> — **'+fmt(x.networth)+'**').join('\n')||'No accounts yet.'));}
  if(a==='help')return reply(message,'KIRTI Economy: +eco-balance, +eco-daily, +eco-work, +eco-deposit 100, +eco-withdraw 100, +eco-shop, +eco-buy apple 2, +eco-sell apple 1, +eco-inventory, +eco-pay @member 100, +eco-leaderboard. All coins are virtual server points, not real money.');
  if(CLAIMS[a]){const [n,wait,streak]=CLAIMS[a],c=store.claim(g,u,a,n,wait,streak);return reply(message,c.ok?'Claimed **'+fmt(n)+'** coins!'+(c.streak?' Streak: **'+c.streak+'**.':''):'Try again in **'+waitText(c.left)+'**.');}
  if(['deposit','withdraw'].includes(a)){const n=args[0]?.toLowerCase()==='all'?(a==='deposit'?r.wallet:r.bank):validAmount(args[0]);if(!n)return reply(message,'Enter a valid amount or all.');try{mutateTransfer(a,g,u,n);return reply(message,'Moved **'+fmt(n)+'** coins '+(a==='deposit'?'into your bank.':'to your wallet.'));}catch{return reply(message,'Insufficient funds.');}}
