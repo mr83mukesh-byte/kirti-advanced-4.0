@@ -65,7 +65,7 @@ database.exec([
   "updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),",
   'PRIMARY KEY(guild_id, profile_key)',
   ');',
-].join('\\n'));
+].join('\n'));
 const getAutomodProfileStmt = database.prepare('SELECT enabled FROM automod_profile_settings WHERE guild_id = ? AND profile_key = ?');
 const setAutomodProfileStmt = database.prepare("INSERT INTO automod_profile_settings (guild_id, profile_key, enabled) VALUES (?, ?, ?) ON CONFLICT(guild_id, profile_key) DO UPDATE SET enabled=excluded.enabled, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now')");
 export const automodProfileStore = Object.freeze({
