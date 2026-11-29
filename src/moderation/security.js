@@ -50,9 +50,9 @@ export async function inspectMessage(message) {
   const content = message.content ?? '';
   let reason = null;
   if (!message.member.permissions?.has(PermissionFlagsBits.ManageMessages) && message.guild.ownerId !== message.author.id) {
-    for (const profile of Object.values(AUTOMOD_PROFILES)) {
-      if (!automodProfileStore.isEnabled(message.guild.id, profile.key)) continue;
-      if (detectAutomodProfile(profile.key, message)) { reason = 'AutoMod filter: ' + profile.label + '.'; break; }
+    for (const key of automodProfileStore.listEnabled(message.guild.id)) {
+      const profile = AUTOMOD_PROFILES[key];
+      if (profile && detectAutomodProfile(key, message)) { reason = 'AutoMod filter: ' + profile.label + '.'; break; }
     }
   }
   if (settings.antiInvites && INVITE_PATTERN.test(content)) reason = 'Discord invite links are disabled.';
