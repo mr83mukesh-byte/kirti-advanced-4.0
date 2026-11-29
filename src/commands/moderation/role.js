@@ -44,24 +44,17 @@ export async function execute(interaction) {
     }
     if (action === 'edit') {
       for (const key of ['name', 'color', 'hoist', 'mentionable']) {
-        const value = key === 'hoist' || key === 'mentionable'
-          ? interaction.options.getBoolean(key)
-          : interaction.options.getString(key);
+        const value = key === 'hoist' || key === 'mentionable' ? interaction.options.getBoolean(key) : interaction.options.getString(key);
         if (value !== null) input[key] = value;
       }
     }
-    const result = await executeRoleAction(action, {
-      guild: interaction.guild,
-      actor,
-      botMember: interaction.guild.members.me,
-    }, input);
-    return interaction.reply({ content: result, ephemeral: true, allowedMentions: { parse: [] } });
+    const result = await executeRoleAction(action, { guild: interaction.guild, actor, botMember: interaction.guild.members.me }, input);
+    const response = { content: result, ephemeral: true, allowedMentions: { parse: [] } };
+    if (interaction.deferred || interaction.replied) return interaction.followUp(response);
+    return interaction.reply(response);
   } catch (error) {
     if (!error?.userFacing) console.error('[KIRTI] Slash role command failed:', error);
-    const response = {
-      content: error?.userFacing ? error.message : 'Role management failed. Check my permissions, role positions, and try again.',
-      ephemeral: true,
-    };
+    const response = { content: error?.userFacing ? error.message : 'Role management failed. Check my permissions, role positions, and try again.', ephemeral: true };
     if (interaction.deferred || interaction.replied) return interaction.followUp(response);
     return interaction.reply(response);
   }

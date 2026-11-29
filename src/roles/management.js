@@ -83,12 +83,8 @@ async function resolveRole(guild, input) {
   let matches = guild.roles.cache.filter((candidate) => typeof candidate.name === 'string'
     && candidate.name.toLowerCase() === input.trim().toLowerCase());
   if (!matches.size) {
-    try {
-      const fetched = await guild.roles.fetch();
-      matches = fetched.filter((candidate) => candidate.name.toLowerCase() === input.trim().toLowerCase());
-    } catch (error) {
-      if (error?.code !== 10011) throw error;
-    }
+    const fetched = await guild.roles.fetch();
+    matches = fetched.filter((candidate) => candidate.name.toLowerCase() === input.trim().toLowerCase());
   }
   if (matches.size > 1) fail('More than one role has that name; use its role ID instead.');
   return matches.first() ?? null;
@@ -120,9 +116,9 @@ function validateBoolean(value, label) {
   return value;
 }
 
-async function logAssignment(guild, actor, member, role, operation) {
-  await emitLog(guild, 'role_update', {
-    title: 'Member role assignment updated',
+async function logMemberRoleChange(guild, actor, member, role, eventType, operation) {
+  await emitLog(guild, eventType, {
+    title: `Member role ${operation}`,
     description: `A role was ${operation} for a member.`,
     fields: [
       { name: 'Member ID', value: member.id },
@@ -137,8 +133,8 @@ export async function executeRoleAction(action, { guild, actor, botMember }, inp
   if (action === 'create') {
     const name = validateName(input.name);
     const color = validateColor(input.color);
-    const role = await guild.roles.create({ name, ...(color === undefined ? {} : { color }) });
-    return `Created role **${role.name}** (<@&${role.id}>).`;
+    const created = await guild.roles.create({ name, ...(color === undefined ? {} : { color }) });
+    return `Created role **${created.name}** (<@&${created.id}>).`;
   }
   if (action === 'list') {
     if (!guild.roles?.cache) fail('Could not access this server’s roles.');
@@ -180,12 +176,12 @@ export async function executeRoleAction(action, { guild, actor, botMember }, inp
     if (action === 'add') {
       if (member.roles.cache.has(role.id)) fail('That member already has this role.');
       await member.roles.add(role, `Role assigned by ${actor.id}`);
-      await logAssignment(guild, actor, member, role, 'added');
+      await logMemberRoleChange(guild, actor, member, role, 'member_role_add', 'added');
       return `Added **${role.name}** to <@${member.id}>.`;
     }
     if (!member.roles.cache.has(role.id)) fail('That member does not have this role.');
     await member.roles.remove(role, `Role removed by ${actor.id}`);
-    await logAssignment(guild, actor, member, role, 'removed');
+    await logMemberRoleChange(guild, actor, member, role, 'member_role_remove', 'removed');
     return `Removed **${role.name}** from <@${member.id}>.`;
   }
   fail('Unknown role action.');

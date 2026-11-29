@@ -8,6 +8,8 @@ export const LOG_EVENT_TYPES = Object.freeze({
   role_create: 'Role created',
   role_update: 'Role updated',
   role_delete: 'Role deleted',
+  member_role_add: 'Role added to member',
+  member_role_remove: 'Role removed from member',
   channel_create: 'Channel created',
   channel_update: 'Channel updated',
   channel_delete: 'Channel deleted',

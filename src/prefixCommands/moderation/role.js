@@ -8,29 +8,30 @@ export const userPermissions = [PermissionFlagsBits.ManageRoles];
 export const botPermissions = [PermissionFlagsBits.ManageRoles];
 
 const EDIT_KEYS = new Set(['--name', '--color', '--hoist', '--mentionable']);
-const usage = 'Usage: +role create <name> [--color #hex], delete <role-id>, edit <role-id> --name <text> [--color #hex] [--hoist on|off] [--mentionable on|off], add|remove <member> <role>, info <role>, or list.';
-function userError(message = usage) { return Object.assign(new Error(message), { userFacing: true }); }
+const USAGE = 'Usage: +role create <name> [--color #hex], delete <role-id>, edit <role-id> --name <text> [--color #hex] [--hoist on|off] [--mentionable on|off], add|remove <member> <role>, info <role>, or list.';
+function userError(message = USAGE) { return Object.assign(new Error(message), { userFacing: true }); }
 
-function parseBoolean(value, key) {
-  if (typeof value !== 'string') throw userError(`${key.slice(2)} must be on or off.`);
-  const normalized = value.toLowerCase();
-  if (['on', 'true', 'yes'].includes(normalized)) return true;
-  if (['off', 'false', 'no'].includes(normalized)) return false;
-  throw userError(`${key.slice(2)} must be on or off.`);
+function parseBoolean(value, flag) {
+  if (typeof value !== 'string') throw userError(`${flag.slice(2)} must be on or off.`);
+  const valueLower = value.toLowerCase();
+  if (['on', 'true', 'yes'].includes(valueLower)) return true;
+  if (['off', 'false', 'no'].includes(valueLower)) return false;
+  throw userError(`${flag.slice(2)} must be on or off.`);
 }
 
 function parseEditArguments(args) {
   const result = {};
   for (let index = 0; index < args.length;) {
-    const key = args[index++]?.toLowerCase();
-    if (!EDIT_KEYS.has(key) || result[key.slice(2)] !== undefined || index >= args.length) throw userError('Use each edit option once: --name <text>, --color <#hex>, --hoist on|off, --mentionable on|off.');
-    const property = key.slice(2);
-    if (property === 'name') {
+    const flag = args[index++]?.toLowerCase();
+    if (!EDIT_KEYS.has(flag)) throw userError('Use --name, --color, --hoist, and --mentionable options.');
+    const key = flag.slice(2);
+    if (Object.hasOwn(result, key) || index >= args.length) throw userError(`Provide one value for ${flag} and use each option once.`);
+    if (key === 'name') {
       const words = [];
       while (index < args.length && !EDIT_KEYS.has(args[index].toLowerCase())) words.push(args[index++]);
       if (!words.length) throw userError('Provide a name after --name.');
       result.name = words.join(' ');
-    } else if (property === 'hoist' || property === 'mentionable') result[property] = parseBoolean(args[index++], key);
+    } else if (key === 'hoist' || key === 'mentionable') result[key] = parseBoolean(args[index++], flag);
     else result.color = args[index++];
   }
   return result;
@@ -43,7 +44,7 @@ export async function execute(message, args) {
     let input = {};
     if (action === 'create') {
       const colorIndex = rest.findIndex((value) => typeof value === 'string' && value.toLowerCase() === '--color');
-      if (colorIndex >= 0 && (colorIndex !== rest.length - 2 || colorIndex === 0)) throw userError('Use `+role create <name> [--color #hex]`.');
+      if (colorIndex >= 0 && (colorIndex === 0 || colorIndex !== rest.length - 2)) throw userError('Use `+role create <name> [--color #hex]`.');
       input.name = (colorIndex >= 0 ? rest.slice(0, colorIndex) : rest).join(' ');
       if (colorIndex >= 0) input.color = rest[colorIndex + 1];
     } else if (action === 'edit') {
