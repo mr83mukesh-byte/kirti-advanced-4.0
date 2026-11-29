@@ -1,74 +1,96 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes slash and prefix commands, moderation, welcome/goodbye configuration, server event logging, native AutoMod helpers, and a Discord OAuth2 dashboard API.
+KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 35 slash command modules and 35 matching prefix command modules, moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
 - Node.js 20 or newer
 - A Discord application and bot
-- The required Gateway intents enabled in the Discord Developer Portal (including Server Members and Message Content where used)
+- Enable the Gateway intents actually used by the deployment: Server Members, Message Content, and Message Reactions (Message Content and Server Members are privileged intents)
 - A private bot token and OAuth2 client credentials
 
 ## Setup
 
-```sh
+\`\`\`sh
 npm install
 cp .env.example .env
-```
+\`\`\`
 
-Configure `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`. Dashboard use also requires `DISCORD_CLIENT_SECRET`, `DASHBOARD_REDIRECT_URI`, `DASHBOARD_TOKEN_ENCRYPTION_KEY` (64 hexadecimal characters), and the correct `DASHBOARD_ORIGIN` for the public dashboard origin. Keep secrets in the server environment; never commit `.env`.
+Configure \`DISCORD_TOKEN\` and \`DISCORD_CLIENT_ID\`. Dashboard use also requires \`DISCORD_CLIENT_SECRET\`, \`DASHBOARD_REDIRECT_URI\`, \`DASHBOARD_TOKEN_ENCRYPTION_KEY\` (64 hexadecimal characters), and the correct \`DASHBOARD_ORIGIN\` for the public dashboard origin. Keep secrets in the server environment; never commit \`.env\`.
 
 ## Run
 
-```sh
+\`\`\`sh
 npm start
-```
+\`\`\`
 
-The bot loads slash modules recursively from `src/commands`, prefix modules from `src/prefixCommands`, and event listeners from `src/events`. Prefix commands use `+` by default.
+The bot loads slash modules recursively from \`src/commands\`, prefix modules from \`src/prefixCommands\`, and event listeners from \`src/events\`. Prefix is \`+\` by default and can be changed per server with \`/server prefix\` or \`+server prefix\`.
+
+## Feature overview
+
+- **Moderation:** ban, kick, timeout, purge, warnings, role management, slowmode, and Discord native AutoMod.
+- **Security (Batch 8):** configurable anti-spam, anti-link and anti-invite deletion; join-burst raid alerts; account-age alerts; staff alert channel; Manage Server configuration checks. Account-age and raid detection alert staff for manual review; they do not automatically kick members.
+- **Tickets (Batch 11):** private ticket channels, staff role access, optional category, panel button, close button, and text transcripts. Transcript export currently includes the latest 100 messages.
+- **Server management (Batch 12):** reaction-role buttons, autorole, custom prefix commands, configurable prefix, scheduled announcements, nickname changes, and member role updates.
+- **Leveling (Batch 13):** message XP with a cooldown, configurable XP multiplier, profiles, top-10 leaderboard, level-up messages, and role rewards.
+- **Community (Batch 14):** giveaways with automatic end and random winner, suggestion submission and staff review, polls, starboard, birthday announcements, and coinflip/dice/8-ball/choice games.
+- **Existing utilities:** help, user/server information, avatar, bot status, embeds, invite, say, and polls.
 
 ## Commands
 
-The current command modules include:
+Each feature command has slash and prefix variants where supported. Examples:
 
-- General/member: `help`, `avatar`, `userid`, `userinfo`, `serverinfo`, `botinfo`, `ping`, `uptime`, `invite`, `embed`, `say`
-- Community: `poll`, `welcome`
-- Moderation: `automod`, `ban`, `kick`, `logging`, `purge`, `role`, `slowmode`, `timeout`, `unban`, `untimeout`, `warn`, `warnings`, `warnremove`
+- \`/security status\` · \`+security status\`
+- \`/ticket setup\` · \`+ticket setup\`
+- \`/server config\` · \`+server config\`
+- \`/level profile\` · \`+level profile\`
+- \`/giveaway start\` · \`+giveaway start\`
+- \`/suggestion submit\` · \`+suggestion submit\`
+- \`/birthday set\` · \`+birthday set\`
+- \`/starboard setup\` · \`+starboard setup\`
+- \`/fun coinflip\` · \`+fun coinflip\`
 
-Slash and prefix command modules are maintained separately. Permission declarations and runtime checks must be kept aligned when adding or changing a command.
+See the command modules for all subcommands and options. Slash and prefix command modules are maintained separately; permission declarations and runtime checks must be kept aligned.
 
 ## Register slash commands
 
-```sh
+\`\`\`sh
 npm run deploy:commands
-```
+\`\`\`
 
-Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration.
+Set \`DISCORD_GUILD_ID\` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration. Do not register commands until the bot is configured and tested in a development server.
 
 ## Dashboard
 
-The React + Vite frontend is in `dashboard/`; the Express API is in `dashboard/server/index.js`.
+The React + Vite frontend is in \`dashboard/\`; the Express API is in \`dashboard/server/index.js\`.
 
-```sh
+\`\`\`sh
 cd dashboard
 npm install
 npm run dev
-```
+\`\`\`
 
-Run the API separately from the repository root with `npm run dashboard:api`. Put the API behind a same-origin reverse proxy and set `DASHBOARD_ORIGIN` to the exact browser origin. The backend uses OAuth2 authorization-code flow with PKCE, HttpOnly session cookies, encrypted stored OAuth tokens, server-side guild permission checks, and origin validation for state-changing API routes.
+Run the API separately from the repository root with \`npm run dashboard:api\`. Put the API behind a same-origin reverse proxy and set \`DASHBOARD_ORIGIN\` to the exact browser origin. The backend uses OAuth2 authorization-code flow with PKCE, HttpOnly session cookies, encrypted stored OAuth tokens, server-side guild permission checks, and origin validation for state-changing API routes.
 
-## Tests
+## Tests and release checks
 
-```sh
+\`\`\`sh
 npm test
-```
+cd dashboard
+npm install
+npm run build
+\`\`\`
 
-The dashboard frontend has its own build scripts under `dashboard/`. Tests and builds should be run before release; a successful GitHub file update is not a substitute for runtime verification.
+GitHub Actions runs the Node test suite and dashboard production build on pushes and pull requests. A successful file update is not a substitute for passing CI or a live test-server check.
 
 ## Operational notes
 
 - Do not expose the bot token or OAuth client secret to browser code.
 - Moderation actions enforce Discord permissions and role hierarchy; KIRTI's highest role must be above the target.
+- Ticket creation requires Manage Channels for KIRTI; ticket role/category/channel settings must be configured first.
+- Autorole and role rewards require Manage Roles and KIRTI's highest role above the configured role.
 - Purge skips messages older than Discord's 14-day bulk-delete limit.
 - Message logging records metadata only, not message content.
-- Enable only the Gateway intents and bot permissions the deployment actually needs.
+- XP is awarded for non-command messages and is subject to a per-member cooldown.
+- Scheduled announcement times and birthday announcements use the bot host's UTC clock.
 - This branch has not been merged or deployed by these repository edits.
