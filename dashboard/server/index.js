@@ -103,27 +103,34 @@ async function discordRequest(url, options = {}) {
   }
   return response.status === 204 ? null : response.json();
 }
+const tokenRefreshes = new Map();
 async function refreshAccessToken(session, sessionHash) {
   if (session.token_expires_at > Date.now() + 60_000) return session;
-  const body = new URLSearchParams({
-    client_id: process.env.DISCORD_CLIENT_ID,
-    client_secret: process.env.DISCORD_CLIENT_SECRET,
-    grant_type: 'refresh_token',
-    refresh_token: decrypt(session.refresh_token),
-  });
-  const tokens = await discordRequest('https://discord.com/api/oauth2/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  });
-  if (!tokens?.access_token || !tokens?.refresh_token || !Number.isFinite(tokens.expires_in)) {
-    throw new Error('Discord returned an invalid token refresh response.');
-  }
-  const encryptedAccessToken = encrypt(tokens.access_token);
-  const encryptedRefreshToken = encrypt(tokens.refresh_token);
-  const tokenExpiresAt = Date.now() + tokens.expires_in * 1000;
-  updateTokens.run(encryptedAccessToken, encryptedRefreshToken, tokenExpiresAt, sessionHash);
-  return { ...session, access_token: encryptedAccessToken, refresh_token: encryptedRefreshToken, token_expires_at: tokenExpiresAt };
+  if (tokenRefreshes.has(sessionHash)) return tokenRefreshes.get(sessionHash);
+  const refreshPromise = (async () => {
+    const body = new URLSearchParams({
+      client_id: process.env.DISCORD_CLIENT_ID,
+      client_secret: process.env.DISCORD_CLIENT_SECRET,
+      grant_type: 'refresh_token',
+      refresh_token: decrypt(session.refresh_token),
+    });
+    const tokens = await discordRequest('https://discord.com/api/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    if (!tokens?.access_token || !tokens?.refresh_token || !Number.isFinite(tokens.expires_in)) {
+      throw new Error('Discord returned an invalid token refresh response.');
+    }
+    const encryptedAccessToken = encrypt(tokens.access_token);
+    const encryptedRefreshToken = encrypt(tokens.refresh_token);
+    const tokenExpiresAt = Date.now() + tokens.expires_in * 1000;
+    updateTokens.run(encryptedAccessToken, encryptedRefreshToken, tokenExpiresAt, sessionHash);
+    return { ...session, access_token: encryptedAccessToken, refresh_token: encryptedRefreshToken, token_expires_at: tokenExpiresAt };
+  })();
+  tokenRefreshes.set(sessionHash, refreshPromise);
+  try { return await refreshPromise; }
+  finally { if (tokenRefreshes.get(sessionHash) === refreshPromise) tokenRefreshes.delete(sessionHash); }
 }
 async function getCurrentUserGuilds(session, sessionHash) {
   const fresh = await refreshAccessToken(session, sessionHash);
