@@ -43,6 +43,9 @@ export const ticketStore = Object.freeze({
     for (const key of ['categoryId', 'staffRoleId', 'panelChannelId', 'transcriptChannelId']) {
       if (!snowflake(next[key])) throw new TypeError('Invalid Discord ID for ' + key + '.');
     }
+    if (next.staffRoleId === guildId) {
+      throw new TypeError('The @everyone role cannot be used as ticket staff; that would make private tickets visible to everyone.');
+    }
     saveSettingsStmt.run({
       guildId, categoryId: next.categoryId, staffRoleId: next.staffRoleId,
       panelChannelId: next.panelChannelId, transcriptChannelId: next.transcriptChannelId,
