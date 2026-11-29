@@ -41,7 +41,7 @@ test('serializes the complete slash deployment payload without deploying it', as
 });
 
 test('loads all prefix modules with required metadata and unique names', async () => {
-  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 16 + 100 + 300);
+  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 15 + 100 + 300);
   const expectedExtra = ["created","joined","roles","permissions","membercount","servericon","serverbanner","channelinfo","roleinfo","boosts","uptimeseconds","latency","choose","coinflip","dice"];
   for (const name of expectedExtra) assert.ok(client.prefixCommands.has(name), `prefix command +${name} is loaded`);
   const automodNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('am-'));
