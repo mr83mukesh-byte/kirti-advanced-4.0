@@ -61,7 +61,7 @@ export const profileStore = Object.freeze({
       if (typeof value !== 'string' || value.trim().length < 1 || value.trim().length > limit) throw new RangeError(field === 'displayName' ? 'Display name must be 1–32 characters.' : 'Bio must be 1–190 characters.');
       current[field] = value.trim();
     } else if (URL_FIELDS.has(field)) {
-      current[field] = validateProfileImageUrl(value);
+      current[field] = value == null ? null : validateProfileImageUrl(value);
     } else if (field === 'theme') {
       const theme = String(value).toLowerCase();
       if (!Object.hasOwn(THEMES, theme)) throw new TypeError('Theme must be one of: ' + Object.keys(THEMES).join(', ') + '.');
