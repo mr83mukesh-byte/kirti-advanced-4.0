@@ -17,7 +17,7 @@ function buildProfile(user, profile) {
 }
 
 export async function execute(message, args) {
-  const mentionOnly = args.length === 1 && /^<@!?\\d{17,20}>$/.test(args[0]);
+  const mentionOnly = args.length === 1 && /^<@!?\d{17,20}>$/.test(args[0]);
   const [parsedAction = 'view', ...parsedValues] = args;
   const action = mentionOnly ? 'view' : parsedAction;
   const values = mentionOnly ? [] : parsedValues;
