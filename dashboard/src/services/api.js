@@ -55,6 +55,7 @@ export const api = Object.freeze({
   getSession: () => request('/session'),
   getServers: () => request('/servers'),
   getOverview: (guildId) => request(`/servers/${encodeURIComponent(guildId)}/overview`),
+  logout: () => request('/logout', { method: 'POST' }),
   beginDiscordLogin() {
     window.location.assign(`${API_ROOT}/auth/discord`);
   },
