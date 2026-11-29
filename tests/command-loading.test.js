@@ -5,7 +5,7 @@ import { dispatchPrefixCommand, loadPrefixCommands } from '../src/handlers/prefi
 
 const EXPECTED_COMMAND_NAMES = [
   'automod', 'avatar', 'ban', 'botinfo', 'embed', 'help', 'invite',
-  'kick', 'logging', 'ping', 'poll', 'purge', 'role', 'say',
+  'kick', 'logging', 'ping', 'poll', 'purge', 'role', 'say', 'security',
   'serverinfo', 'slowmode', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
 ];
