@@ -1,6 +1,7 @@
 import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { serverFeatureStore } from '../../database/serverFeatures.js';
-import { createReactionRolePanel } from '../../features/serverManagement.js';
+import { canSelfAssign, createReactionRolePanel } from '../../features/serverManagement.js';
+import { assertRoleIsManageable } from '../../roles/management.js';
 
 export const category = 'Server';
 export const data = new SlashCommandBuilder()
@@ -57,10 +58,14 @@ export async function execute(interaction) {
       return interaction.reply({ ephemeral: true, content: 'Server prefix changed to **' + s.prefix + '**.' });
     }
     if (action === 'autorole') {
-      requirePermission(interaction, PermissionFlagsBits.ManageGuild, 'Manage Server');
+      requirePermission(interaction, PermissionFlagsBits.ManageRoles, 'Manage Roles');
       const role = interaction.options.getRole('role');
       const bot = interaction.guild.members.me;
-      if (role && (!bot?.permissions.has(PermissionFlagsBits.ManageRoles) || role.managed || role.position >= bot.roles.highest.position)) throw new Error('KIRTI needs Manage Roles and a role above the selected role.');
+      if (role) {
+        const actor = await interaction.guild.members.fetch(interaction.user.id);
+        assertRoleIsManageable({ guild: interaction.guild, actor, botMember: bot, role, requireRolePermissions: true });
+        if (!canSelfAssign(role, bot)) throw new Error('Autorole cannot grant elevated management or moderation permissions.');
+      }
       serverFeatureStore.saveSettings(interaction.guild.id, { autoroleId: role?.id ?? null });
       return interaction.reply({ ephemeral: true, content: role ? 'Autorole set to ' + role + '.' : 'Autorole disabled.' });
     }
@@ -115,7 +120,7 @@ export async function execute(interaction) {
       const role = interaction.options.getRole('role', true);
       const actor = await interaction.guild.members.fetch(interaction.user.id);
       const bot = interaction.guild.members.me;
-      checkRoleHierarchy(actor, bot, role);
+      assertRoleIsManageable({ guild: interaction.guild, actor, botMember: bot, role, requireRolePermissions: true });
       if (target.id === interaction.guild.ownerId || target.roles.highest.position >= bot.roles.highest.position) throw new Error('Role hierarchy prevents changing this member.');
       const add = interaction.options.getString('action', true) === 'add';
       await target.roles[add ? 'add' : 'remove'](role, 'KIRTI server management command');
