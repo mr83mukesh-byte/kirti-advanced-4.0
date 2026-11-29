@@ -34,6 +34,7 @@ The bot loads slash modules recursively from \`src/commands\`, prefix modules fr
 - **Server management (Batch 12):** reaction-role buttons, autorole, custom prefix commands, configurable prefix, scheduled announcements, nickname changes, and member role updates.
 - **Leveling (Batch 13):** message XP with a cooldown, configurable XP multiplier, profiles, top-10 leaderboard, level-up messages, and role rewards.
 - **Community (Batch 14):** giveaways with automatic end and random winner, suggestion submission and staff review, polls, starboard, birthday announcements, and coinflip/dice/8-ball/choice games.
+- **Economy:** 300 distinct `+eco-*` prefix commands across wallet/bank, timed rewards, member transfers, shop/inventory, jobs, farming, mining, fishing, crafting, gathering, services, exploration, and quests. Coins are virtual server points with no real-money value; staff coin grants require Manage Server.
 - **Existing utilities:** help, user/server information, avatar, bot status, embeds, invite, say, and polls.
 
 ## Commands
