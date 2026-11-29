@@ -45,7 +45,7 @@ test('serializes the complete slash deployment payload without deploying it', as
   for (const [name, expected] of Object.entries({
     math: ['add', 'subtract', 'multiply', 'divide', 'power', 'remainder', 'percentage', 'average', 'minimum', 'maximum', 'round', 'square-root', 'absolute', 'factorial'],
     text: ['uppercase', 'lowercase', 'titlecase', 'reverse', 'trim', 'word-count', 'character-count', 'line-count', 'deduplicate-lines', 'sort-lines', 'replace', 'slug', 'word-frequency'],
-    'community-tools': ['would-you-rather', 'icebreaker', 'compliment', 'rps', 'team-split', 'number-guess', 'daily-question', 'random-color', 'fortune-cookie'],
+    'community-tools': ['would-you-rather', 'icebreaker', 'compliment', 'rps', 'team-split', 'random-number', 'daily-question', 'random-color', 'fortune-cookie'],
   })) {
     const command = byName.get(name);
     assert.ok(command, `/${name} is registered`);
