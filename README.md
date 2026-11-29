@@ -1,6 +1,6 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 35 slash command modules and 450 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
+KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 36 slash command definitions and 451 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
@@ -11,20 +11,20 @@ KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLit
 
 ## Setup
 
-\`\`\`sh
+```sh
 npm install
 cp .env.example .env
-\`\`\`
+```
 
-Configure \`DISCORD_TOKEN\` and \`DISCORD_CLIENT_ID\`. Dashboard use also requires \`DISCORD_CLIENT_SECRET\`, \`DASHBOARD_REDIRECT_URI\`, \`DASHBOARD_TOKEN_ENCRYPTION_KEY\` (64 hexadecimal characters), and the correct \`DASHBOARD_ORIGIN\` for the public dashboard origin. Keep secrets in the server environment; never commit \`.env\`.
+Configure `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`. Dashboard use also requires `DISCORD_CLIENT_SECRET`, `DASHBOARD_REDIRECT_URI`, `DASHBOARD_TOKEN_ENCRYPTION_KEY` (64 hexadecimal characters), and the correct `DASHBOARD_ORIGIN` for the public dashboard origin. Keep secrets in the server environment; never commit `.env`.
 
 ## Run
 
-\`\`\`sh
+```sh
 npm start
-\`\`\`
+```
 
-The bot loads slash modules recursively from \`src/commands\`, prefix modules from \`src/prefixCommands\`, and event listeners from \`src/events\`. Prefix is \`+\` by default and can be changed per server with \`/server prefix\` or \`+server prefix\`.
+The bot loads slash modules recursively from `src/commands`, prefix modules from `src/prefixCommands`, and event listeners from `src/events`. Prefix is `+` by default and can be changed per server with `/server prefix` or `+server prefix`.
 
 ## Feature overview
 
@@ -34,53 +34,53 @@ The bot loads slash modules recursively from \`src/commands\`, prefix modules fr
 - **Server management (Batch 12):** reaction-role buttons, autorole, custom prefix commands, configurable prefix, scheduled announcements, nickname changes, and member role updates.
 - **Leveling (Batch 13):** message XP with a cooldown, configurable XP multiplier, profiles, top-10 leaderboard, level-up messages, and role rewards.
 - **Community (Batch 14):** giveaways with automatic end and random winner, suggestion submission and staff review, polls, starboard, birthday announcements, and coinflip/dice/8-ball/choice games.
-- **Economy:** 300 distinct `+eco-*` prefix commands. Core features include wallet/bank, timed rewards, member transfers, shop/inventory, transaction history, and leaderboards. Purchases, sales, transfers, bank moves, reward claims, and activity cooldowns use SQLite transactions. The remaining themed job/farm/mine/fish/craft/gather/service/explore/quest commands currently award virtual coins through a shared reward-and-cooldown system; they do not yet simulate separate resource inventories or quest progress. Coins have no real-money value; staff grants require Manage Server.
+- **Economy:** 300 distinct `+eco-*` prefix commands. Core features include wallet/bank, timed rewards, member transfers, shop/inventory, transaction history, and leaderboards. Purchases, sales, transfers, bank moves, reward claims, and activity cooldowns use SQLite transactions. The remaining themed job/farm/mine/fish/craft/gather/service/explore/quest commands currently award virtual coins through one shared 120-second activity cooldown; they do not yet simulate separate resource inventories or quest progress. Coins have no real-money value; staff grants require Manage Server.
 - **Existing utilities:** help, user/server information, avatar, bot status, embeds, invite, say, and polls.
 
 ## Commands
 
 Each feature command has slash and prefix variants where supported. Examples:
 
-- \`/security status\` · \`+security status\`
-- \`/ticket setup\` · \`+ticket setup\`
-- \`/server config\` · \`+server config\`
-- \`/level profile\` · \`+level profile\`
-- \`/giveaway start\` · \`+giveaway start\`
-- \`/suggestion submit\` · \`+suggestion submit\`
-- \`/birthday set\` · \`+birthday set\`
-- \`/starboard setup\` · \`+starboard setup\`
-- \`/fun coinflip\` · \`+fun coinflip\`
+- `/security status` · `+security status`
+- `/ticket setup` · `+ticket setup`
+- `/server config` · `+server config`
+- `/level profile` · `+level profile`
+- `/giveaway start` · `+giveaway start`
+- `/suggestion submit` · `+suggestion submit`
+- `/birthday set` · `+birthday set`
+- `/starboard setup` · `+starboard setup`
+- `/fun coinflip` · `+fun coinflip`
 
 See the command modules for all subcommands and options. Slash and prefix command modules are maintained separately; permission declarations and runtime checks must be kept aligned.
 
 ## Register slash commands
 
-\`\`\`sh
+```sh
 npm run deploy:commands
-\`\`\`
+```
 
-Set \`DISCORD_GUILD_ID\` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration. Do not register commands until the bot is configured and tested in a development server.
+Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration. Do not register commands until the bot is configured and tested in a development server.
 
 ## Dashboard
 
-The React + Vite frontend is in \`dashboard/\`; the Express API is in \`dashboard/server/index.js\`.
+The React + Vite frontend is in `dashboard/`; the Express API is in `dashboard/server/index.js`.
 
-\`\`\`sh
+```sh
 cd dashboard
 npm install
 npm run dev
-\`\`\`
+```
 
-Run the API separately from the repository root with \`npm run dashboard:api\`. Put the API behind a same-origin reverse proxy and set \`DASHBOARD_ORIGIN\` to the exact browser origin. The backend uses OAuth2 authorization-code flow with PKCE, HttpOnly session cookies, encrypted stored OAuth tokens, server-side guild permission checks, and origin validation for state-changing API routes.
+Run the API separately from the repository root with `npm run dashboard:api`. Put the API behind a same-origin reverse proxy and set `DASHBOARD_ORIGIN` to the exact browser origin. The backend uses OAuth2 authorization-code flow with PKCE, HttpOnly session cookies, encrypted stored OAuth tokens, server-side guild permission checks, and origin validation for state-changing API routes.
 
 ## Tests and release checks
 
-\`\`\`sh
+```sh
 npm test
 cd dashboard
 npm install
 npm run build
-\`\`\`
+```
 
 GitHub Actions runs the Node test suite and dashboard production build on pushes and pull requests. A successful file update is not a substitute for passing CI or a live test-server check.
 
