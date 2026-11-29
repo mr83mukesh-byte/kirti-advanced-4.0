@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import Database from 'better-sqlite3';
-import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
+import { createHash, randomBytes, createCipheriv, createDecipheriv, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { loggingStore, LOG_EVENT_TYPES } from '../../src/database/logging.js';
@@ -195,6 +195,8 @@ app.get('/api/v1/auth/discord', (req, res) => {
   const now = Date.now();
   cleanupExpired(now);
   insertState.run(hash(state), verifier, now + 10 * 60 * 1000);
+  // Bind the OAuth state to the browser that initiated sign-in to prevent login CSRF.
+  res.cookie('kirti_oauth_state', state, cookieOptions(10 * 60 * 1000));
   const url = new URL('https://discord.com/oauth2/authorize');
   url.search = new URLSearchParams({
     client_id: process.env.DISCORD_CLIENT_ID,
@@ -211,8 +213,12 @@ app.get('/api/v1/auth/discord', (req, res) => {
 app.get('/api/v1/auth/callback', async (req, res) => {
   const { code, state, error } = req.query;
   if (error) return res.status(400).send('Discord sign-in was cancelled. You may close this page.');
-  if (typeof code !== 'string' || typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state)) {
-    return res.status(400).send('Invalid Discord OAuth callback.');
+  const browserState = getCookie(req, 'kirti_oauth_state');
+  res.clearCookie('kirti_oauth_state', cookieOptions(0));
+  if (typeof code !== 'string' || typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state)
+    || typeof browserState !== 'string' || !/^[a-f0-9]{64}$/.test(browserState)
+    || !timingSafeEqual(Buffer.from(browserState, 'hex'), Buffer.from(state, 'hex'))) {
+    return res.status(400).send('Invalid Discord OAuth callback. Please start sign-in again.');
   }
   const stateHash = hash(state);
   const stored = consumeState(stateHash);
