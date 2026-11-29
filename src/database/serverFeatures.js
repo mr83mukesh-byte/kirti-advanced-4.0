@@ -37,6 +37,7 @@ const dueAnnouncementsStmt = database.prepare("SELECT * FROM scheduled_announcem
 const updateAnnouncementStmt = database.prepare("UPDATE scheduled_announcements SET status = ? WHERE id = ? AND status = 'pending'");
 
 const isSnowflake = (value) => value == null || /^\d{17,20}$/.test(value);
+const BUILT_IN_COMMANDS = new Set(['automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite', 'kick', 'level', 'logging', 'ping', 'poll', 'purge', 'role', 'say', 'security', 'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime', 'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome']);
 
 function normalizeSettings(guildId, row) {
   return row ? { guildId, prefix: row.prefix, autoroleId: row.autorole_id } : { guildId, prefix: '+', autoroleId: null };
@@ -52,7 +53,8 @@ export const serverFeatureStore = Object.freeze({
     return this.getSettings(guildId);
   },
   saveCustom(guildId, name, response) {
-    if (!/^[a-z0-9_-]{1,32}$/.test(name)) throw new TypeError('Custom command names must use 1–32 lowercase letters, numbers, _ or -.');
+    if (typeof name !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(name)) throw new TypeError('Custom command names must use 1–32 lowercase letters, numbers, _ or -.');
+    if (BUILT_IN_COMMANDS.has(name)) throw new TypeError('That name is already used by a built-in KIRTI command.');
     if (typeof response !== 'string' || !response.trim() || response.length > 1800) throw new TypeError('Custom command response must be 1–1800 characters.');
     saveCustomStmt.run(guildId, name, response.trim());
   },
