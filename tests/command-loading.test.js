@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { levelFromXp } from '../src/features/levels.js';
 
 const EXPECTED_COMMAND_NAMES = [
-  'anti-nuke', 'automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite',
+  'anti-nuke', 'automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite', 'profile',
   'kick', 'level', 'logging', 'ping', 'poll', 'purge', 'role', 'say', 'security',
   'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
@@ -41,7 +41,7 @@ test('serializes the complete slash deployment payload without deploying it', as
 });
 
 test('loads all prefix modules with required metadata and unique names', async () => {
-  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 15 + 100 + 300);
+  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 16 + 100 + 300);
   const expectedExtra = ["created","joined","roles","permissions","membercount","servericon","serverbanner","channelinfo","roleinfo","boosts","uptimeseconds","latency","choose","coinflip","dice"];
   for (const name of expectedExtra) assert.ok(client.prefixCommands.has(name), `prefix command +${name} is loaded`);
   const automodNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('am-'));
