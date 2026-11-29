@@ -5,17 +5,17 @@ import { dispatchPrefixCommand, loadPrefixCommands } from '../src/handlers/prefi
 
 const EXPECTED_COMMAND_NAMES = [
   'avatar', 'botinfo', 'embed', 'help', 'invite', 'ping',
-  'poll', 'say', 'serverinfo', 'uptime', 'userid', 'userinfo',
+  'poll', 'role', 'say', 'serverinfo', 'uptime', 'userid', 'userinfo',
 ];
 
 const client = {
   ws: { ping: 38 },
   uptime: 65_000,
   guilds: { cache: new Map() },
-  user: { tag: 'KIRTI#0000', displayAvatarURL: () => 'https://example.invalid/avatar.png' },
+  user: { id: 'bot', tag: 'KIRTI#0000', displayAvatarURL: () => 'https://example.invalid/avatar.png' },
 };
 
-test('loads all 12 slash modules with unique valid names and execute functions', async () => {
+test('loads all slash modules with unique valid names and execute functions', async () => {
   assert.equal(await loadCommands(client), EXPECTED_COMMAND_NAMES.length);
   assert.deepEqual([...client.commands.keys()].sort(), EXPECTED_COMMAND_NAMES);
   for (const [name, command] of client.commands) {
@@ -24,7 +24,7 @@ test('loads all 12 slash modules with unique valid names and execute functions',
   }
 });
 
-test('serializes the complete 12-command slash deployment payload without deploying it', async () => {
+test('serializes the complete slash deployment payload without deploying it', async () => {
   const payload = await getCommandPayload();
   assert.equal(payload.length, EXPECTED_COMMAND_NAMES.length);
   assert.deepEqual(payload.map(({ name }) => name).sort(), EXPECTED_COMMAND_NAMES);
@@ -35,7 +35,7 @@ test('serializes the complete 12-command slash deployment payload without deploy
   }
 });
 
-test('loads all 12 prefix modules with required metadata and unique names', async () => {
+test('loads all prefix modules with required metadata and unique names', async () => {
   assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length);
   assert.deepEqual([...client.prefixCommands.keys()].sort(), EXPECTED_COMMAND_NAMES);
   for (const [name, command] of client.prefixCommands) {
