@@ -61,14 +61,14 @@ function ensureTargetAllowed(guild, actor, botMember, target) {
     fail('My highest role must be above the target member’s highest role.');
   }
 }
-function contextFor(ctx) {
+async function contextFor(ctx) {
   const isInteraction = Boolean(ctx?.isChatInputCommand?.());
   const guild = isInteraction ? ctx.guild : ctx.guild;
   if (!guild) fail('This command can only be used in a server.');
   const actor = isInteraction ? ctx.member : ctx.member;
   const permissions = isInteraction ? ctx.memberPermissions : actor?.permissions;
   const channel = isInteraction ? ctx.channel : ctx.channel;
-  const botMember = guild.members.me;
+  const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
   if (!actor || !permissions || !botMember) fail('I could not verify server membership or permissions. Please try again.');
   return { isInteraction, guild, actor, permissions, channel, botMember, user: isInteraction ? ctx.user : ctx.author };
 }
@@ -102,7 +102,7 @@ async function ensurePermissions(ctx, action) {
 }
 
 async function perform(action, ctx, client, input) {
-  const context = contextFor(ctx);
+  const context = await contextFor(ctx);
   const rule = await ensurePermissions(context, action);
   const { guild, actor, botMember } = context;
   let targetId;
