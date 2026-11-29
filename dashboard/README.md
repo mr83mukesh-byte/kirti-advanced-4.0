@@ -50,4 +50,4 @@ The dashboard is not an alternative to Discord's permission model. A user must h
 
 ## Limitations
 
-The Commands page is a static reference and does not execute or deploy commands. Server selection currently lists guilds where the signed-in user is the owner or has Manage Server/Administrator permission. Message logging records metadata only. Test the API against a non-production Discord server before enabling it for a live community.
+The Commands page is a static reference and does not execute or deploy commands. Server selection lists guilds where the signed-in user is the owner or has administration or moderation permissions. Moderation actions are checked per action; welcome, logging, and AutoMod settings still require Manage Server or Administrator. Message logging records metadata only. Test the API against a non-production Discord server before enabling it for a live community.
