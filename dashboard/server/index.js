@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import Database from 'better-sqlite3';
-import { createHash, randomBytes, createCipheriv, createDecipheriv, createHmac } from 'node:crypto';
+import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -195,7 +195,7 @@ app.get('/api/v1/auth/callback', async (req, res) => {
       now + 7 * 24 * 60 * 60 * 1000, now,
     );
     res.cookie('kirti_session', sessionId, cookieOptions(7 * 24 * 60 * 60 * 1000));
-    res.redirect('/');
+    res.redirect(process.env.DASHBOARD_FRONTEND_URL || '/');
   } catch (error) {
     console.error('[KIRTI Dashboard] OAuth callback failed:', error.message);
     res.status(502).send('Discord sign-in failed. Please return to the dashboard and try again.');
@@ -217,10 +217,6 @@ app.get('/api/v1/session', requireSession, (req, res) => {
 app.get('/api/v1/servers', requireSession, async (req, res) => {
   try {
     const guilds = await getCurrentUserGuilds(req.dashboardSession, req.sessionHash);
-    const botGuilds = await discordRequest('https://discord.com/api/v10/users/@me/guilds', {
-      headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
-    }).catch(() => []);
-    const botGuildIds = new Set((Array.isArray(botGuilds) ? botGuilds : []).map((guild) => guild.id));
     res.set('Cache-Control', 'no-store');
     res.json({
       servers: guilds.map((guild) => ({
@@ -228,7 +224,6 @@ app.get('/api/v1/servers', requireSession, async (req, res) => {
         name: guild.name,
         iconUrl: guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : null,
         memberCount: null,
-        botPresent: botGuildIds.has(guild.id),
       })),
     });
   } catch (error) {
