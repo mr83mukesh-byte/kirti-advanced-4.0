@@ -23,7 +23,7 @@ async function run(name,message,args){
  if(['buy','sell'].includes(a)){const item=String(args[0]||'').toLowerCase().replace(/[^a-z0-9_-]/g,''),qty=Number(args[1]||1),cfg=ITEMS[item];if(!cfg)return reply(message,'Unknown item. Use +eco-shop.');if(!Number.isInteger(qty)||qty<1||qty>100)return reply(message,'Quantity must be 1–100.');try{const total=a==='buy'?store.buy(g,u,item,qty,cfg[0]):store.sell(g,u,item,qty,cfg[1]);return reply(message,(a==='buy'?'Bought ':'Sold ')+qty+' × '+item+' for **'+fmt(total)+'** coins.');}catch{return reply(message,a==='buy'?'Not enough coins or inventory capacity reached.':'Not enough items or wallet capacity reached.');}}
  if(a==='history')return reply(message,'**Recent transactions**\n'+(store.history(g,u).map(x=>'- '+x.action+': '+(x.amount>=0?'+':'')+fmt(x.amount)+' — '+x.note).join('\n')||'No transactions.'));
  if(a==='streak')return reply(message,'Daily streak: **'+r.daily_streak+'**. Use +eco-daily.');
- const h=[...name].reduce((x,c)=>(x*31+c.charCodeAt(0))>>>0,11),cd=60000+h%4*30000,earned=randomInt(15+h%30,46+h%80);
+ const h=[...name].reduce((x,c)=>(x*31+c.charCodeAt(0))>>>0,11),earned=randomInt(15+h%30,46+h%80);
  const result=store.activity(g,u,name,earned,120_000,'shared-activity');
  if(!result.ok)return reply(message,'Try again in **'+waitText(result.left)+'**.');
  return reply(message,'You completed **'+a.replaceAll('-',' ')+'** and earned **'+fmt(earned)+'** virtual coins.');
