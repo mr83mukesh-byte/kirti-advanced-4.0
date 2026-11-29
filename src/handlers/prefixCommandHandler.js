@@ -24,21 +24,25 @@ export async function loadPrefixCommands(client, commandsDirectory = path.resolv
   for (const file of await findJavaScriptFiles(commandsDirectory)) {
     const url = pathToFileURL(file);
     url.searchParams.set('load', `${Date.now()}-${Math.random()}`);
-    const command = await import(url.href);
-    if (typeof command.name !== 'string' || !COMMAND_NAME_PATTERN.test(command.name)
-      || typeof command.description !== 'string' || typeof command.category !== 'string'
-      || typeof command.execute !== 'function') {
-      throw new TypeError(`Invalid prefix command ${file}: export valid name, description, category, and execute().`);
-    }
-    const names = [command.name, ...(command.aliases ?? [])];
-    for (const name of names) {
-      if (typeof name !== 'string' || !COMMAND_NAME_PATTERN.test(name) || commands.has(name) || aliases.has(name)) {
-        throw new Error(`Invalid or duplicate prefix command name/alias "${name}" in ${file}.`);
+    const module = await import(url.href);
+    const definitions = Array.isArray(module.commands) ? module.commands : [module];
+    if (definitions.length === 0) throw new TypeError(`Empty prefix command module ${file}.`);
+    for (const command of definitions) {
+      if (typeof command.name !== 'string' || !COMMAND_NAME_PATTERN.test(command.name)
+        || typeof command.description !== 'string' || typeof command.category !== 'string'
+        || typeof command.execute !== 'function') {
+        throw new TypeError(`Invalid prefix command in ${file}: export valid name, description, category, and execute().`);
       }
+      const names = [command.name, ...(command.aliases ?? [])];
+      for (const name of names) {
+        if (typeof name !== 'string' || !COMMAND_NAME_PATTERN.test(name) || commands.has(name) || aliases.has(name)) {
+          throw new Error(`Invalid or duplicate prefix command name/alias "${name}" in ${file}.`);
+        }
+      }
+      const definition = { ...command, file };
+      commands.set(command.name, definition);
+      for (const alias of command.aliases ?? []) aliases.set(alias, definition);
     }
-    const definition = { ...command, file };
-    commands.set(command.name, definition);
-    for (const alias of command.aliases ?? []) aliases.set(alias, definition);
   }
   client.prefixCommands = commands;
   client.prefixCommandAliases = aliases;
