@@ -1,0 +1,275 @@
+import 'dotenv/config';
+import express from 'express';
+import Database from 'better-sqlite3';
+import { createHash, randomBytes, createCipheriv, createDecipheriv, createHmac } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+const required = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DASHBOARD_REDIRECT_URI', 'DASHBOARD_TOKEN_ENCRYPTION_KEY', 'DISCORD_TOKEN'];
+for (const key of required) {
+  if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
+}
+const encryptionKey = Buffer.from(process.env.DASHBOARD_TOKEN_ENCRYPTION_KEY, 'hex');
+if (encryptionKey.length !== 32) throw new Error('DASHBOARD_TOKEN_ENCRYPTION_KEY must be 64 hexadecimal characters (32 bytes).');
+
+const dataDir = path.resolve(process.env.KIRTI_DATA_DIR || 'data');
+mkdirSync(dataDir, { recursive: true });
+const db = new Database(path.join(dataDir, 'kirti.sqlite3'));
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS dashboard_sessions (
+    session_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    username TEXT NOT NULL,
+    global_name TEXT,
+    avatar TEXT,
+    access_token TEXT NOT NULL,
+    refresh_token TEXT NOT NULL,
+    token_expires_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS dashboard_oauth_states (
+    state_hash TEXT PRIMARY KEY,
+    code_verifier TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+`);
+
+const insertState = db.prepare('INSERT INTO dashboard_oauth_states (state_hash, code_verifier, expires_at) VALUES (?, ?, ?)');
+const takeState = db.prepare('SELECT code_verifier, expires_at FROM dashboard_oauth_states WHERE state_hash = ?');
+const deleteState = db.prepare('DELETE FROM dashboard_oauth_states WHERE state_hash = ?');
+const insertSession = db.prepare(`INSERT INTO dashboard_sessions
+  (session_hash, user_id, username, global_name, avatar, access_token, refresh_token, token_expires_at, expires_at, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+const findSession = db.prepare('SELECT * FROM dashboard_sessions WHERE session_hash = ? AND expires_at > ?');
+const updateTokens = db.prepare('UPDATE dashboard_sessions SET access_token = ?, refresh_token = ?, token_expires_at = ? WHERE session_hash = ?');
+const deleteSession = db.prepare('DELETE FROM dashboard_sessions WHERE session_hash = ?');
+
+const hash = (value) => createHash('sha256').update(value).digest('hex');
+function encrypt(value) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey, iv);
+  const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString('base64url')).join('.');
+}
+function decrypt(value) {
+  const [iv, tag, data] = value.split('.').map((part) => Buffer.from(part, 'base64url'));
+  const decipher = createDecipheriv('aes-256-gcm', encryptionKey, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+}
+function cookieOptions(maxAge) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge,
+  };
+}
+function getCookie(req, name) {
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const index = part.indexOf('=');
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim());
+  }
+  return null;
+}
+async function discordRequest(url, options = {}) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const error = new Error(`Discord API returned HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.status === 204 ? null : response.json();
+}
+async function refreshAccessToken(session, sessionHash) {
+  if (session.token_expires_at > Date.now() + 60_000) return session;
+  const body = new URLSearchParams({
+    client_id: process.env.DISCORD_CLIENT_ID,
+    client_secret: process.env.DISCORD_CLIENT_SECRET,
+    grant_type: 'refresh_token',
+    refresh_token: decrypt(session.refresh_token),
+  });
+  const tokens = await discordRequest('https://discord.com/api/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+  updateTokens.run(encrypt(tokens.access_token), encrypt(tokens.refresh_token), Date.now() + tokens.expires_in * 1000, sessionHash);
+  return { ...session, access_token: encrypt(tokens.access_token), refresh_token: encrypt(tokens.refresh_token), token_expires_at: Date.now() + tokens.expires_in * 1000 };
+}
+async function getCurrentUserGuilds(session, sessionHash) {
+  const fresh = await refreshAccessToken(session, sessionHash);
+  const token = decrypt(fresh.access_token);
+  const guilds = await discordRequest('https://discord.com/api/v10/users/@me/guilds', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return guilds.filter((guild) => {
+    if (guild.owner) return true;
+    try {
+      const permissions = BigInt(guild.permissions || '0');
+      return (permissions & ((1n << 3n) | (1n << 5n))) !== 0n;
+    } catch {
+      return false;
+    }
+  });
+}
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '32kb' }));
+
+function requireSession(req, res, next) {
+  try {
+    const raw = getCookie(req, 'kirti_session');
+    if (!raw || !/^[a-f0-9]{64}$/.test(raw)) return res.status(401).json({ authenticated: false });
+    const sessionHash = hash(raw);
+    const session = findSession.get(sessionHash, Date.now());
+    if (!session) {
+      res.clearCookie('kirti_session', cookieOptions(0));
+      return res.status(401).json({ authenticated: false });
+    }
+    req.dashboardSession = session;
+    req.sessionHash = sessionHash;
+    next();
+  } catch {
+    return res.status(500).json({ error: 'Unable to read dashboard session.' });
+  }
+}
+
+app.get('/api/v1/auth/discord', (req, res) => {
+  const state = randomBytes(32).toString('hex');
+  const verifier = randomBytes(48).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  insertState.run(hash(state), verifier, Date.now() + 10 * 60 * 1000);
+  const url = new URL('https://discord.com/oauth2/authorize');
+  url.search = new URLSearchParams({
+    client_id: process.env.DISCORD_CLIENT_ID,
+    response_type: 'code',
+    redirect_uri: process.env.DASHBOARD_REDIRECT_URI,
+    scope: 'identify guilds',
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+  }).toString();
+  res.redirect(url.toString());
+});
+
+app.get('/api/v1/auth/callback', async (req, res) => {
+  const { code, state, error } = req.query;
+  if (error) return res.status(400).send('Discord sign-in was cancelled. You may close this page.');
+  if (typeof code !== 'string' || typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state)) {
+    return res.status(400).send('Invalid Discord OAuth callback.');
+  }
+  const stateHash = hash(state);
+  const stored = takeState.get(stateHash);
+  deleteState.run(stateHash);
+  if (!stored || stored.expires_at < Date.now()) return res.status(400).send('Discord sign-in expired. Please try again.');
+  try {
+    const tokens = await discordRequest('https://discord.com/api/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: process.env.DISCORD_CLIENT_ID,
+        client_secret: process.env.DISCORD_CLIENT_SECRET,
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: process.env.DASHBOARD_REDIRECT_URI,
+        code_verifier: stored.code_verifier,
+      }),
+    });
+    const user = await discordRequest('https://discord.com/api/v10/users/@me', {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+    });
+    if (!user?.id || !user?.username) return res.status(502).send('Discord did not return a valid account.');
+    const sessionId = randomBytes(32).toString('hex');
+    const now = Date.now();
+    insertSession.run(
+      hash(sessionId), user.id, user.username, user.global_name || null, user.avatar || null,
+      encrypt(tokens.access_token), encrypt(tokens.refresh_token), now + tokens.expires_in * 1000,
+      now + 7 * 24 * 60 * 60 * 1000, now,
+    );
+    res.cookie('kirti_session', sessionId, cookieOptions(7 * 24 * 60 * 60 * 1000));
+    res.redirect('/');
+  } catch (error) {
+    console.error('[KIRTI Dashboard] OAuth callback failed:', error.message);
+    res.status(502).send('Discord sign-in failed. Please return to the dashboard and try again.');
+  }
+});
+
+app.get('/api/v1/session', requireSession, (req, res) => {
+  res.json({
+    authenticated: true,
+    user: {
+      id: req.dashboardSession.user_id,
+      username: req.dashboardSession.username,
+      global_name: req.dashboardSession.global_name,
+      avatar: req.dashboardSession.avatar,
+    },
+  });
+});
+
+app.get('/api/v1/servers', requireSession, async (req, res) => {
+  try {
+    const guilds = await getCurrentUserGuilds(req.dashboardSession, req.sessionHash);
+    const botGuilds = await discordRequest('https://discord.com/api/v10/users/@me/guilds', {
+      headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+    }).catch(() => []);
+    const botGuildIds = new Set((Array.isArray(botGuilds) ? botGuilds : []).map((guild) => guild.id));
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      servers: guilds.map((guild) => ({
+        id: guild.id,
+        name: guild.name,
+        iconUrl: guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : null,
+        memberCount: null,
+        botPresent: botGuildIds.has(guild.id),
+      })),
+    });
+  } catch (error) {
+    console.error('[KIRTI Dashboard] Server lookup failed:', error.message);
+    res.status(502).json({ error: 'Unable to verify Discord server permissions right now.' });
+  }
+});
+
+app.get('/api/v1/servers/:guildId/overview', requireSession, async (req, res) => {
+  if (!/^\d{17,20}$/.test(req.params.guildId)) return res.status(400).json({ error: 'Invalid server ID.' });
+  try {
+    const guilds = await getCurrentUserGuilds(req.dashboardSession, req.sessionHash);
+    if (!guilds.some((guild) => guild.id === req.params.guildId)) return res.status(403).json({ error: 'Manage Server or Administrator permission is required.' });
+    const guild = await discordRequest(`https://discord.com/api/v10/guilds/${req.params.guildId}?with_counts=true`, {
+      headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      server: { id: guild.id, name: guild.name, memberCount: guild.approximate_member_count ?? null },
+      bot: { present: true },
+    });
+  } catch (error) {
+    if (error.status === 403 || error.status === 404) return res.status(409).json({ error: 'KIRTI is not in this server or cannot access it.' });
+    console.error('[KIRTI Dashboard] Overview lookup failed:', error.message);
+    res.status(502).json({ error: 'Unable to load server overview right now.' });
+  }
+});
+
+app.post('/api/v1/logout', requireSession, (req, res) => {
+  const origin = req.get('origin');
+  if (origin && origin !== `${req.protocol}://${req.get('host')}`) return res.status(403).json({ error: 'Invalid request origin.' });
+  deleteSession.run(req.sessionHash);
+  res.clearCookie('kirti_session', cookieOptions(0));
+  res.status(204).end();
+});
+
+app.use('/api', (_req, res) => res.status(404).json({ error: 'API endpoint not found.' }));
+app.use((error, _req, res, _next) => {
+  console.error('[KIRTI Dashboard] Request failed:', error.message);
+  res.status(500).json({ error: 'Internal dashboard error.' });
+});
+
+const port = Number(process.env.DASHBOARD_PORT || 3001);
+app.listen(port, '127.0.0.1', () => console.info(`[KIRTI Dashboard] API listening on 127.0.0.1:${port}`));
