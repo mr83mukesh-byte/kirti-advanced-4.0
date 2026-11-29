@@ -28,7 +28,7 @@ const upsert = database.prepare([
   'min_account_age_days=excluded.min_account_age_days, raid_join_threshold=excluded.raid_join_threshold,',
   'raid_window_seconds=excluded.raid_window_seconds, alert_channel_id=excluded.alert_channel_id,',
   'raid_auto_quarantine=excluded.raid_auto_quarantine, quarantine_role_id=excluded.quarantine_role_id, updated_at=excluded.updated_at',
-].join('\\n'));
+].join(String.fromCharCode(10)));
 
 const defaults = (guildId) => ({
   guildId, antiSpam: false, antiLinks: false, antiInvites: false,
@@ -56,6 +56,8 @@ export const securityStore = Object.freeze({
     if (!Number.isInteger(next.raidWindowSeconds) || next.raidWindowSeconds < 5 || next.raidWindowSeconds > 120) throw new RangeError('Raid window must be 5–120 seconds.');
     for (const key of ['antiSpam', 'antiLinks', 'antiInvites', 'raidAutoQuarantine']) if (typeof next[key] !== 'boolean') throw new TypeError(key + ' must be boolean.');
     if (next.alertChannelId != null && !/^\d{17,20}$/.test(next.alertChannelId)) throw new TypeError('Invalid alert channel ID.');
+    if (next.quarantineRoleId != null && !/^\d{17,20}$/.test(next.quarantineRoleId)) throw new TypeError('Invalid quarantine role ID.');
+    if (next.raidAutoQuarantine && !next.quarantineRoleId) throw new TypeError('Set a quarantine role before enabling automatic raid quarantine.');
     upsert.run({
       guildId, antiSpam: Number(next.antiSpam), antiLinks: Number(next.antiLinks),
       antiInvites: Number(next.antiInvites), minAccountAgeDays: next.minAccountAgeDays,
