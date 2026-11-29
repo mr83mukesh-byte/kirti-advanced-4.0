@@ -45,11 +45,7 @@ export async function execute(interaction) {
     }
     const value = interaction.options.getString(action === 'avatar' || action === 'background' ? 'url' : 'value', true);
     if ((action === 'avatar' || action === 'background') && value.toLowerCase() === 'reset') {
-      const current = profileStore.get(interaction.user.id);
-      profileStore.reset(interaction.user.id);
-      for (const [field, fieldValue] of Object.entries({ displayName: current.displayName, bio: current.bio, theme: current.theme })) {
-        if (fieldValue != null) profileStore.set(interaction.user.id, field, fieldValue);
-      }
+      profileStore.set(interaction.user.id, action === 'avatar' ? 'avatarUrl' : 'backgroundUrl', null);
       return interaction.reply({ content: 'Your custom profile ' + action + ' has been removed.', ephemeral: true });
     }
     const field = action === 'name' ? 'displayName' : action === 'bio' ? 'bio' : action === 'avatar' ? 'avatarUrl' : action === 'background' ? 'backgroundUrl' : 'theme';
