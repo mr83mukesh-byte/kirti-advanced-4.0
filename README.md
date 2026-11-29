@@ -95,3 +95,21 @@ GitHub Actions runs the Node test suite and dashboard production build on pushes
 - XP is awarded for non-command messages and is subject to a per-member cooldown.
 - Scheduled announcement times and birthday announcements use the bot host's UTC clock.
 - This branch has not been merged or deployed by these repository edits.
+
+
+## AI Assistant (600 prefix commands)
+
+KIRTI includes 600 focused AI assistant commands across 30 areas, including study, maths, science, writing, coding, Discord, gaming, Roblox, Blox Fruits, productivity, research, and cybersecurity. Each area includes 20 task commands such as explain, summarize, simplify, draft, rewrite, quiz, plan, troubleshoot, and feedback.
+
+Examples:
+- `+ai-assistant-help` — setup and usage.
+- `+ai-assistant-status` — check whether the provider is configured.
+- `+ai-study-explain photosynthesis` — explain a study topic.
+- `+ai-writing-proofread [your text]` — proofread supplied text.
+- `+ai-blox-fruits-plan [your goal]` — create a game progression plan.
+
+### Configure the provider
+
+Set `AI_API_KEY` and `AI_MODEL` in the bot's private environment. Optionally set `AI_API_URL` to an OpenAI-compatible API base URL (default: `https://api.openai.com/v1`). Restart KIRTI after changing environment variables. Never commit real API keys.
+
+The commands call the configured provider; they are not 600 separate AI models. Prompts and responses are not stored by KIRTI. The configured provider processes the submitted prompt, so users should not send passwords, tokens, or sensitive personal information. Requests are limited to 1,600 input characters, 800 output tokens, and one request per user every 8 seconds. These commands are prefix commands, not 600 Discord slash commands.
