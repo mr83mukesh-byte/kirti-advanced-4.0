@@ -1,6 +1,8 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { levelStore } from '../../database/levels.js';
 import { levelFromXp } from '../../features/levels.js';
+import { canSelfAssign } from '../../features/serverManagement.js';
+import { assertRoleIsManageable } from '../../roles/management.js';
 
 export const name = 'level';
 export const description = 'View XP profiles, leaderboard and configure leveling.';
@@ -37,7 +39,9 @@ export async function execute(message, args) {
       const roleId = values[1]?.match(/^<@&(\d{17,20})>$/)?.[1] ?? values[1];
       const role = await message.guild.roles.fetch(roleId).catch(() => null);
       const bot = message.guild.members.me;
-      if (!role || !Number.isInteger(level) || !bot?.permissions.has(PermissionFlagsBits.ManageRoles) || role.managed || role.position >= bot.roles.highest.position) return message.reply('Usage: +level reward <level> <role-id>; KIRTI must be able to manage the role.');
+      if (!role || !Number.isInteger(level)) return message.reply('Usage: +level reward <level> <role-id>.');
+      assertRoleIsManageable({ guild: message.guild, actor: message.member, botMember: bot, role, requireRolePermissions: true });
+      if (!canSelfAssign(role, bot)) return message.reply('Level rewards cannot grant elevated management or moderation permissions.');
       levelStore.setReward(message.guild.id, level, role.id);
       return message.reply('Level ' + level + ' reward set to ' + role + '.');
     }
