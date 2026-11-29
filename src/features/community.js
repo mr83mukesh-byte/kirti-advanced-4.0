@@ -93,15 +93,22 @@ export async function endGiveaway(client, id) {
   const giveaway = communityStore.getGiveaway(id);
   const entries = communityStore.getGiveawayEntries(id);
   const winnerId = entries.length ? entries[randomInt(0, entries.length)] : null;
-  communityStore.finishGiveaway(id);
   const guild = client.guilds.cache.get(giveaway.guild_id);
   const channel = guild ? await guild.channels.fetch(giveaway.channel_id).catch(() => null) : null;
   if (channel?.isTextBased()) {
     const content = winnerId
       ? 'Giveaway #' + id + ' ended! Winner: <@' + winnerId + '> · Prize: **' + giveaway.prize + '**'
       : 'Giveaway #' + id + ' ended with no entries. Prize: **' + giveaway.prize + '**';
-    await channel.send({ content, allowedMentions: { users: winnerId ? [winnerId] : [] } }).catch((error) => console.error('[KIRTI] Giveaway result delivery failed:', error));
+    try {
+      await channel.send({ content, allowedMentions: { users: winnerId ? [winnerId] : [] } });
+    } catch (error) {
+      console.error('[KIRTI] Giveaway result delivery failed:', error);
+      throw error;
+    }
+  } else {
+    throw new Error('Giveaway result channel is unavailable; giveaway remains pending recovery.');
   }
+  communityStore.finishGiveaway(id);
   return true;
 }
 
