@@ -27,7 +27,9 @@ export async function execute(message, args) {
     }
     return message.reply('Usage: +anti-nuke owner on|off|status');
   }
-  if (!message.guild.members.me?.permissions?.has(PermissionFlagsBits.ViewAuditLog)) {\n    return message.reply('I need View Audit Log permission to monitor Anti-Nuke actions.');\n  }\n  if (!isBotOwner && !message.member?.permissions?.has(PermissionFlagsBits.ManageGuild)) {
+  if (!message.guild.members.me?.permissions?.has(PermissionFlagsBits.ViewAuditLog)) {
+    return message.reply('I need View Audit Log permission to monitor Anti-Nuke actions.');
+  }\n  if (!isBotOwner && !message.member?.permissions?.has(PermissionFlagsBits.ManageGuild)) {
     return message.reply('You need Manage Server permission to configure Anti-Nuke.');
   }
   try {
