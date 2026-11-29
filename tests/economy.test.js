@@ -43,7 +43,7 @@ test('transfer rolls back sender debit if recipient credit fails', () => {
   assert.equal(store.get('guild', 'sender').wallet, 100);
   assert.equal(store.get('guild', 'sender').total_spent, 0);
   assert.equal(store.history('guild', 'sender').some(row => row.action === 'transfer-out'), false);
-  assert.equal(store.get('guild', 'recipient'), undefined);
+  assert.equal(database.prepare('SELECT user_id FROM economy_accounts WHERE guild_id=? AND user_id=?').get('guild', 'recipient'), undefined);
   database.close();
 });
 
@@ -86,5 +86,26 @@ test('buy and sell validate quantity and keep inventory nonnegative', () => {
   assert.throws(() => store.sell('guild', 'member', 'apple', 1, 5), /Insufficient items/);
   assert.equal(store.get('guild', 'member').wallet, 500);
   assert.equal(store.item('guild', 'member', 'apple'), 0);
+  database.close();
+});
+
+test('successful shop and bank operations update balances, inventory, and ledger', () => {
+  const { database, store } = setup();
+  store.reward('guild', 'member', 'seed', 100);
+  assert.equal(store.buy('guild', 'member', 'apple', 2, 12), 24);
+  assert.equal(store.get('guild', 'member').wallet, 76);
+  assert.equal(store.item('guild', 'member', 'apple'), 2);
+  assert.equal(store.sell('guild', 'member', 'apple', 1, 5), 5);
+  assert.equal(store.get('guild', 'member').wallet, 81);
+  assert.equal(store.item('guild', 'member', 'apple'), 1);
+  store.deposit('guild', 'member', 31);
+  assert.equal(store.get('guild', 'member').wallet, 50);
+  assert.equal(store.get('guild', 'member').bank, 31);
+  store.withdraw('guild', 'member', 11);
+  assert.equal(store.get('guild', 'member').wallet, 61);
+  assert.equal(store.get('guild', 'member').bank, 20);
+  assert.deepEqual(store.history('guild', 'member').map(row => row.action), [
+    'withdraw', 'deposit', 'sell', 'buy', 'seed',
+  ]);
   database.close();
 });
