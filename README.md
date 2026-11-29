@@ -1,6 +1,6 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 35 slash command modules and 35 matching prefix command modules, moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
+KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 35 slash command modules and 450 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
