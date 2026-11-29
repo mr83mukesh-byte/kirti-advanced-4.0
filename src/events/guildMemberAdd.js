@@ -35,7 +35,8 @@ export async function execute(client, member) {
     if (!channel || channel.guildId !== member.guild.id
       || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) return;
     const botMember = member.guild.members.me;
-    const requiredPermissions = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages\n      | (settings.welcomeEmbed ? PermissionFlagsBits.EmbedLinks : 0n);
+    const requiredPermissions = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages
+      | (settings.welcomeEmbed ? PermissionFlagsBits.EmbedLinks : 0n);
     const permissions = botMember ? channel.permissionsFor(botMember) : null;
     if (!permissions?.has(requiredPermissions)) return;
 
