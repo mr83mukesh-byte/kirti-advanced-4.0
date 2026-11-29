@@ -1,6 +1,7 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { serverFeatureStore } from '../../database/serverFeatures.js';
-import { createReactionRolePanel } from '../../features/serverManagement.js';
+import { canSelfAssign, createReactionRolePanel } from '../../features/serverManagement.js';
+import { assertRoleIsManageable } from '../../roles/management.js';
 
 export const name = 'server';
 export const description = 'Configure server prefix, autorole, custom commands and announcements.';
@@ -21,11 +22,15 @@ export async function execute(message, args) {
       return message.reply('Prefix changed to **' + settings.prefix + '**.');
     }
     if (action === 'autorole') {
-      if (!has(PermissionFlagsBits.ManageGuild)) return message.reply('Manage Server permission is required.');
+      if (!has(PermissionFlagsBits.ManageRoles)) return message.reply('Manage Roles permission is required.');
       const roleId = values[0]?.match(/^<@&(\d{17,20})>$/)?.[1] ?? values[0] ?? null;
       const role = roleId ? await message.guild.roles.fetch(roleId).catch(() => null) : null;
       const bot = message.guild.members.me;
-      if (roleId && (!role || !bot?.permissions.has(PermissionFlagsBits.ManageRoles) || role.managed || role.position >= bot.roles.highest.position)) return message.reply('Choose a role KIRTI can manage.');
+      if (roleId && !role) return message.reply('Choose a valid server role.');
+      if (role) {
+        assertRoleIsManageable({ guild: message.guild, actor: message.member, botMember: bot, role, requireRolePermissions: true });
+        if (!canSelfAssign(role, bot)) return message.reply('Autorole cannot grant elevated management or moderation permissions.');
+      }
       serverFeatureStore.saveSettings(message.guild.id, { autoroleId: role?.id ?? null });
       return message.reply(role ? 'Autorole set to ' + role + '.' : 'Autorole disabled.');
     }
