@@ -69,6 +69,7 @@ export const api = Object.freeze({
   getLogging: (id) => request(`/servers/${encodeURIComponent(id)}/logging`),
   saveLogging: (id, settings) => request(`/servers/${encodeURIComponent(id)}/logging`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) }),
   getStatus: () => request('/status'),
+  setPresence: (status) => request('/presence', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }),
   beginDiscordLogin() {
     window.location.assign(`${API_ROOT}/auth/discord`);
   },
