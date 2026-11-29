@@ -40,7 +40,10 @@ export async function inspectMessage(message) {
     const key = message.guild.id + ':' + message.author.id;
     const recent = trimWindow(messageWindows, key, now, 7000);
     recent.push(now);
-    if (recent.length >= 6) reason = 'Message rate exceeded the anti-spam threshold.';
+    if (recent.length >= 6) {
+      reason = 'Message rate exceeded the anti-spam threshold.';
+      messageWindows.set(key, []);
+    }
   }
   if (!reason) return false;
 
