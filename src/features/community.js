@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { communityStore } from '../database/community.js';
 
 function userError(message) {
@@ -37,7 +37,7 @@ export async function handleSuggestionButton(interaction) {
   const [, , action, rawId] = interaction.customId.split(':');
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || !['approve', 'reject'].includes(action)) return;
-  if (!interaction.memberPermissions?.has([PermissionFlagsBits.ManageMessages, PermissionFlagsBits.ManageGuild])) {
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages) && !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
     await interaction.reply({ content: 'Manage Messages or Manage Server permission is required to review suggestions.', ephemeral: true });
     return;
   }
