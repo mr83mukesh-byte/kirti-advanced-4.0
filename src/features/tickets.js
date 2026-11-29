@@ -26,7 +26,7 @@ export async function createTicket(guild, opener) {
   }
 
   const botMember = guild.members.me;
-  if (!botMember) throw userError('KIRTI could not verify its server membership.');
+  if (!botMember || !botMember.permissions.has(PermissionFlagsBits.ManageChannels)) throw userError('KIRTI needs Manage Channels to create private ticket channels.');
   const overwrites = [
     { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
     { id: opener.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
@@ -77,8 +77,16 @@ export async function closeTicket(channel, actor) {
     throw userError('Only the ticket opener or configured ticket staff can close this ticket.');
   }
 
-  const fetched = await channel.messages.fetch({ limit: 100 });
-  const transcriptLines = [...fetched.values()].sort((a, b) => a.createdTimestamp - b.createdTimestamp).map((message) => {
+  const transcriptMessages = [];
+  let before;
+  for (let page = 0; page < 10; page += 1) {
+    const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+    if (!batch.size) break;
+    transcriptMessages.push(...batch.values());
+    before = batch.last().id;
+    if (batch.size < 100) break;
+  }
+  const transcriptLines = transcriptMessages.sort((a, b) => a.createdTimestamp - b.createdTimestamp).map((message) => {
     const body = (message.cleanContent || '[no text content]').replace(/\r?\n/g, ' ');
     const attachmentNames = [...message.attachments.values()].map((item) => item.name || 'attachment').join(', ');
     return '[' + new Date(message.createdTimestamp).toISOString() + '] ' + (message.author?.tag || message.author?.username || 'Unknown') + ': ' + body + (attachmentNames ? ' [Attachments: ' + attachmentNames + ']' : '');
