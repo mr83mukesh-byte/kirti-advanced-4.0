@@ -41,6 +41,16 @@ test('serializes the complete slash deployment payload without deploying it', as
     assert.equal(typeof command.description, 'string');
     assert.ok(command.description.length > 0);
   }
+  const actionCount = payload.reduce((total, command) => {
+    const options = command.options ?? [];
+    const subcommands = options.filter((option) => option.type === 1);
+    const groups = options.filter((option) => option.type === 2);
+    if (subcommands.length) return total + subcommands.length;
+    if (groups.length) return total + groups.reduce((sum, group) => sum + (group.options ?? []).filter((option) => option.type === 1).length, 0);
+    return total + 1;
+  }, 0);
+  assert.ok(payload.length <= 100, 'Discord top-level chat-input command limit is respected');
+  assert.ok(actionCount >= 155, `Expected at least 155 slash actions, received ${actionCount}`);
   const byName = new Map(payload.map((command) => [command.name, command]));
   for (const [name, expected] of Object.entries({
     math: ['add', 'subtract', 'multiply', 'divide', 'power', 'remainder', 'percentage', 'average', 'minimum', 'maximum', 'round', 'square-root', 'absolute', 'factorial'],
