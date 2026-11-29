@@ -28,6 +28,8 @@ export async function execute(client) {
           serverFeatureStore.finishAnnouncement(item.id, 'failed');
         }
       }
+      const recoveredGiveaways = communityStore.recoverEndingGiveaways();
+      if (recoveredGiveaways) console.warn('[KIRTI] Re-queued ' + recoveredGiveaways + ' giveaway(s) interrupted during ending.');
       await endDueGiveaways(client);
       await announceBirthdays(client);
     } catch (error) {
