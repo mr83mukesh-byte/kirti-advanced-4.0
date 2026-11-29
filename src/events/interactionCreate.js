@@ -1,6 +1,7 @@
 import { MessageFlags } from 'discord.js';
 import { handleTicketButton } from '../features/tickets.js';
 import { handleReactionRoleButton } from '../features/serverManagement.js';
+import { handleGiveawayButton, handleSuggestionButton } from '../features/community.js';
 
 export const name = 'interactionCreate';
 export async function execute(client, interaction) {
@@ -10,6 +11,14 @@ export async function execute(client, interaction) {
   }
   if (interaction.isButton() && interaction.customId.startsWith('kirti:role:')) {
     await handleReactionRoleButton(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith('kirti:suggestion:')) {
+    await handleSuggestionButton(interaction);
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith('kirti:giveaway:')) {
+    await handleGiveawayButton(interaction);
     return;
   }
   if (!interaction.isChatInputCommand()) return;
