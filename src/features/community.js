@@ -134,7 +134,12 @@ export async function announceBirthdays(client) {
     const memberIds = communityStore.birthdaysToday(guild.id, month, day, year);
     for (const memberId of memberIds) {
       if (!communityStore.claimBirthday(guild.id, memberId, year)) continue;
-      await channel.send({ content: 'Happy birthday <@' + memberId + '>! 🎉', allowedMentions: { users: [memberId] } }).catch((error) => console.error('[KIRTI] Birthday announcement failed:', error));
+      try {
+        await channel.send({ content: 'Happy birthday <@' + memberId + '>! 🎉', allowedMentions: { users: [memberId] } });
+      } catch (error) {
+        communityStore.releaseBirthdayClaim(guild.id, memberId, year);
+        console.error('[KIRTI] Birthday announcement failed; it will be retried:', error);
+      }
     }
   }
 }
