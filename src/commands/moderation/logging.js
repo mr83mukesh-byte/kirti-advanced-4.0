@@ -7,6 +7,14 @@ export const botPermissions = [PermissionFlagsBits.ViewChannel, PermissionFlagsB
 
 const eventChoices = Object.entries(LOG_EVENT_TYPES).map(([value, name]) => ({ name, value }));
 
+function hasLoggingPermissions(channel, guild) {
+  const botMember = guild.members.me;
+  if (!botMember || !channel) return false;
+  const permissions = channel.permissionsFor(botMember);
+  const required = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages | PermissionFlagsBits.EmbedLinks;
+  return Boolean(permissions?.has(required));
+}
+
 export const data = new SlashCommandBuilder()
   .setName('logging')
   .setDescription('Configure server event logging.')
@@ -37,6 +45,9 @@ export async function execute(interaction) {
       if (channel && (channel.guildId !== interaction.guild.id
         || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type))) {
         return interaction.reply({ content: 'Choose a text or announcement channel from this server.', ephemeral: true });
+      }
+      if (channel && !hasLoggingPermissions(channel, interaction.guild)) {
+        return interaction.reply({ content: 'I need View Channel, Send Messages, and Embed Links permissions in that channel before it can be used for logs.', ephemeral: true });
       }
       loggingStore.setChannel(interaction.guild.id, channel?.id ?? null);
       return interaction.reply({ content: channel ? `Logging channel set to ${channel}.` : 'Logging channel cleared.', ephemeral: true });

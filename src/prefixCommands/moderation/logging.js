@@ -8,6 +8,14 @@ export const userPermissions = [PermissionFlagsBits.ManageGuild];
 export const botPermissions = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks];
 const CHANNEL_ID = /^\d{17,20}$/;
 
+function hasLoggingPermissions(channel, guild) {
+  const botMember = guild.members.me;
+  if (!botMember || !channel) return false;
+  const permissions = channel.permissionsFor(botMember);
+  const required = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages | PermissionFlagsBits.EmbedLinks;
+  return Boolean(permissions?.has(required));
+}
+
 export async function execute(message, args) {
   if (!message.guild) return;
   try {
@@ -31,6 +39,9 @@ export async function execute(message, args) {
         || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) {
         return message.reply('Choose a text or announcement channel in this server.');
       }
+      if (!hasLoggingPermissions(channel, message.guild)) {
+        return message.reply('I need View Channel, Send Messages, and Embed Links permissions in that channel before it can be used for logs.');
+      }
       loggingStore.setChannel(message.guild.id, channel.id);
       return message.reply(`Logging channel set to <#${channel.id}>.`);
     }
@@ -38,7 +49,7 @@ export async function execute(message, args) {
       const eventType = rest[0];
       const state = rest[1]?.toLowerCase();
       if (!Object.hasOwn(LOG_EVENT_TYPES, eventType) || !['on', 'off'].includes(state)) {
-        return message.reply(`Usage: [0m\`+logging event <${Object.keys(LOG_EVENT_TYPES).join('|')}> on|off\`.`);
+        return message.reply(`Usage: \`+logging event <${Object.keys(LOG_EVENT_TYPES).join('|')}> on|off\`.`);
       }
       const enabled = state === 'on';
       loggingStore.setEnabled(message.guild.id, eventType, enabled);
