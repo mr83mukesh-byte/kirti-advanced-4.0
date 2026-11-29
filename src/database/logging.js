@@ -4,6 +4,7 @@ export const LOG_EVENT_TYPES = Object.freeze({
   member_join: 'Member joins',
   member_leave: 'Member leaves',
   message_delete: 'Message deletes (metadata only)',
+  message_delete_bulk: 'Bulk message deletes (metadata only)',
   message_edit: 'Message edits (metadata only)',
   role_create: 'Role created',
   role_update: 'Role updated',
