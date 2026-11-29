@@ -8,7 +8,7 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((s) => s.setName('coinflip').setDescription('Flip a coin.'))
   .addSubcommand((s) => s.setName('roll').setDescription('Roll a die with 2–100 sides.')
     .addIntegerOption((o) => o.setName('sides').setDescription('Number of sides').setMinValue(2).setMaxValue(100)))
-  .addSubcommand((s) => s.setName('8ball').setDescription('Ask the magic 8-ball a question.')
+  .addSubcommand((s) => s.setName('magic8ball').setDescription('Ask the magic 8-ball a question.')
     .addStringOption((o) => o.setName('question').setDescription('Your question').setRequired(true).setMaxLength(300)))
   .addSubcommand((s) => s.setName('choose').setDescription('Choose randomly from comma-separated options.')
     .addStringOption((o) => o.setName('options').setDescription('At least two options, separated by commas').setRequired(true).setMaxLength(500)));
@@ -22,7 +22,7 @@ export async function execute(interaction) {
     const sides = interaction.options.getInteger('sides') ?? 6;
     return interaction.reply('🎲 You rolled **' + randomInt(1, sides + 1) + '** (d' + sides + ').');
   }
-  if (action === '8ball') {
+  if (action === 'magic8ball') {
     const question = interaction.options.getString('question', true);
     return interaction.reply('🎱 ' + answers[randomInt(0, answers.length)]);
   }
