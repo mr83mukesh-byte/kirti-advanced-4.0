@@ -1,11 +1,13 @@
 # KIRTI
 
-A modular Discord bot foundation built with Node.js, JavaScript, and discord.js v14. Command modules are discovered recursively under `src/commands`; each command remains a separate file.
+KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes slash and prefix commands, moderation, welcome/goodbye configuration, server event logging, native AutoMod helpers, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
 - Node.js 20 or newer
-- A Discord application and bot, with its token kept private
+- A Discord application and bot
+- The required Gateway intents enabled in the Discord Developer Portal (including Server Members and Message Content where used)
+- A private bot token and OAuth2 client credentials
 
 ## Setup
 
@@ -14,36 +16,59 @@ npm install
 cp .env.example .env
 ```
 
-Set `DISCORD_TOKEN` and `DISCORD_CLIENT_ID` in `.env`. For guild-scoped development registration, set `DISCORD_GUILD_ID` to your test server ID. Keep `.env` local; it is ignored by Git.
+Configure `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`. Dashboard use also requires `DISCORD_CLIENT_SECRET`, `DASHBOARD_REDIRECT_URI`, `DASHBOARD_TOKEN_ENCRYPTION_KEY` (64 hexadecimal characters), and the correct `DASHBOARD_ORIGIN` for the public dashboard origin. Keep secrets in the server environment; never commit `.env`.
 
-## Start the bot
+## Run
 
 ```sh
 npm start
 ```
 
-The startup process loads command modules from `src/commands`, loads event modules from `src/events`, and then logs in. Slash commands require the `applications.commands` OAuth2 scope and must be registered before they appear in Discord.
+The bot loads slash modules recursively from `src/commands`, prefix modules from `src/prefixCommands`, and event listeners from `src/events`. Prefix commands use `+` by default.
 
-## Deploy slash commands
+## Commands
+
+The current command modules include:
+
+- General/member: `help`, `avatar`, `userid`, `userinfo`, `serverinfo`, `botinfo`, `ping`, `uptime`, `invite`, `embed`, `say`
+- Community: `poll`, `welcome`
+- Moderation: `automod`, `ban`, `kick`, `logging`, `purge`, `role`, `slowmode`, `timeout`, `unban`, `untimeout`, `warn`, `warnings`, `warnremove`
+
+Slash and prefix command modules are maintained separately. Permission declarations and runtime checks must be kept aligned when adding or changing a command.
+
+## Register slash commands
 
 ```sh
 npm run deploy:commands
 ```
 
-When `DISCORD_GUILD_ID` is set, deployment replaces that application's command set in that guild. Otherwise, it replaces the application's global command set, which may take time to propagate. Discord limits registered application commands; this bot loads its internal modules independently and does not attempt to register thousands of commands at once.
+Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration.
 
-The deploy script refuses to submit an empty command list unless `ALLOW_EMPTY_COMMAND_DEPLOY=true` is explicitly set. This guard helps avoid unintentionally removing all registered commands. Deploy after adding or changing command modules.
+## Dashboard
 
-## Adding command modules
+The React + Vite frontend is in `dashboard/`; the Express API is in `dashboard/server/index.js`.
 
-Create a `.js` file anywhere under `src/commands/` and export a `SlashCommandBuilder` as `data` and an async `execute(interaction, client)` function. The handler rejects malformed modules and duplicate slash command names.
+```sh
+cd dashboard
+npm install
+npm run dev
+```
 
-No command modules are included in this foundation. Add and test them in small batches, with appropriate Discord permissions and option validation.
+Run the API separately from the repository root with `npm run dashboard:api`. Put the API behind a same-origin reverse proxy and set `DASHBOARD_ORIGIN` to the exact browser origin. The backend uses OAuth2 authorization-code flow with PKCE, HttpOnly session cookies, encrypted stored OAuth tokens, server-side guild permission checks, and origin validation for state-changing API routes.
 
-## Events and permissions
+## Tests
 
-Event modules under `src/events/` export `name` and `execute(client, ...args)`; export `once = true` for one-time events. The included `interactionCreate` listener dispatches chat-input commands and handles command errors. Individual commands must declare and enforce their own required user and bot permissions; the foundation does not grant permissions automatically.
+```sh
+npm test
+```
 
-## Current scope
+The dashboard frontend has its own build scripts under `dashboard/`. Tests and builds should be run before release; a successful GitHub file update is not a substitute for runtime verification.
 
-This foundation provides startup, recursive module loading, slash-command deployment, and basic error reporting. SQLite persistence, prefix commands, moderation features, dashboard/API, and feature-specific logging are not implemented yet. Do not treat the bot as production-ready until command behavior, permissions, operational logging, and persistence have been implemented and tested.
+## Operational notes
+
+- Do not expose the bot token or OAuth client secret to browser code.
+- Moderation actions enforce Discord permissions and role hierarchy; KIRTI's highest role must be above the target.
+- Purge skips messages older than Discord's 14-day bulk-delete limit.
+- Message logging records metadata only, not message content.
+- Enable only the Gateway intents and bot permissions the deployment actually needs.
+- This branch has not been merged or deployed by these repository edits.
