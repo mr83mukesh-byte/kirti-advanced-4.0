@@ -56,6 +56,15 @@ export const api = Object.freeze({
   getServers: () => request('/servers'),
   getOverview: (guildId) => request(`/servers/${encodeURIComponent(guildId)}/overview`),
   logout: () => request('/logout', { method: 'POST' }),
+  getModeration: (id) => request(`/servers/${encodeURIComponent(id)}/moderation`),
+  getAutoMod: (id) => request(`/servers/${encodeURIComponent(id)}/automod`),
+  createAutoMod: (id, data) => request(`/servers/${encodeURIComponent(id)}/automod`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  deleteAutoMod: (id, ruleId) => request(`/servers/${encodeURIComponent(id)}/automod/${encodeURIComponent(ruleId)}`, { method: 'DELETE' }),
+  getWelcome: (id) => request(`/servers/${encodeURIComponent(id)}/welcome`),
+  saveWelcome: (id, settings) => request(`/servers/${encodeURIComponent(id)}/welcome`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) }),
+  getLogging: (id) => request(`/servers/${encodeURIComponent(id)}/logging`),
+  saveLogging: (id, settings) => request(`/servers/${encodeURIComponent(id)}/logging`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) }),
+  getStatus: () => request('/status'),
   beginDiscordLogin() {
     window.location.assign(`${API_ROOT}/auth/discord`);
   },
