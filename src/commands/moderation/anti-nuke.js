@@ -3,7 +3,6 @@ import { antiNukeStore } from '../../database/antiNuke.js';
 
 export const category = 'Moderation';
 export const userPermissions = [PermissionFlagsBits.ManageGuild];
-export const botPermissions = [PermissionFlagsBits.ViewAuditLog];
 
 export const data = new SlashCommandBuilder()
   .setName('anti-nuke')
@@ -36,8 +35,9 @@ export async function execute(interaction) {
         '\nContainment timeout: ' + s.timeoutMinutes + ' minutes' +
         '\nAlert channel: ' + (s.alertChannelId ? '<#' + s.alertChannelId + '>' : 'Not set') +
         '\nTrusted users: ' + antiNukeStore.listTrusted(interaction.guild.id).length +
-        '\nMonitors bans, kicks, prunes, channel/role deletions, webhook changes and bot additions.' });
+        '\nMonitors bans, kicks, prunes, channel/role deletions, member role changes, and webhook/integration deletions.' });
     }
+    if (action === 'enable' && !interaction.appPermissions?.has(PermissionFlagsBits.ViewAuditLog)) return interaction.reply({ content: 'I need View Audit Log permission before Anti-Nuke can be enabled.', ephemeral: true });
     if (action === 'enable' || action === 'disable') {
       const s = antiNukeStore.save(interaction.guild.id, { enabled: action === 'enable' });
       return interaction.reply({ ephemeral: true, content: 'Anti-Nuke is now **' + (s.enabled ? 'ENABLED' : 'DISABLED') + '**.' });
