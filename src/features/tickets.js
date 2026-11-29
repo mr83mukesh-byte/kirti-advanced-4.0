@@ -14,6 +14,7 @@ function hasStaffAccess(member, settings) {
 
 export async function createTicket(guild, opener) {
   const settings = ticketStore.getSettings(guild.id);
+  if (!settings.staffRoleId) throw userError('Ticket system is not configured. Ask an administrator to run /ticket setup first.');
   if (ticketStore.findOpenForMember(guild.id, opener.id)) throw userError('You already have an open ticket in this server.');
   if (settings.categoryId) {
     const category = await guild.channels.fetch(settings.categoryId).catch(() => null);
@@ -57,7 +58,13 @@ export async function createTicket(guild, opener) {
   const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Support ticket')
     .setDescription('Describe your issue here. A staff member will respond when available.')
     .addFields({ name: 'Opened by', value: '<@' + opener.id + '>' });
-  await channel.send({ content: '<@' + opener.id + '>' + (settings.staffRoleId ? ' <@&' + settings.staffRoleId + '>' : ''), embeds: [embed], components: [row], allowedMentions: { users: [opener.id], roles: settings.staffRoleId ? [settings.staffRoleId] : [] } });
+  try {
+    await channel.send({ content: '<@' + opener.id + '> <@&' + settings.staffRoleId + '>', embeds: [embed], components: [row], allowedMentions: { users: [opener.id], roles: [settings.staffRoleId] } });
+  } catch (error) {
+    ticketStore.close(channel.id);
+    await channel.delete('Ticket setup message could not be sent').catch(() => {});
+    throw error;
+  }
   return channel;
 }
 
