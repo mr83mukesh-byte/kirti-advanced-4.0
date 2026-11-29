@@ -41,13 +41,13 @@ test('serializes the complete slash deployment payload without deploying it', as
 });
 
 test('loads all prefix modules with required metadata and unique names', async () => {
-  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 15 + 100);
+  assert.equal(await loadPrefixCommands(client), EXPECTED_COMMAND_NAMES.length + 15 + 100 + 300);
   const expectedExtra = ["created","joined","roles","permissions","membercount","servericon","serverbanner","channelinfo","roleinfo","boosts","uptimeseconds","latency","choose","coinflip","dice"];
   for (const name of expectedExtra) assert.ok(client.prefixCommands.has(name), `prefix command +${name} is loaded`);
   const automodNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('am-'));
   assert.equal(automodNames.length, 100);
   assert.equal(new Set(automodNames).size, 100);
-  assert.equal(client.prefixCommands.size, EXPECTED_COMMAND_NAMES.length + expectedExtra.length + 100);
+  const economyNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('eco-'));\n  assert.equal(economyNames.length, 300);\n  assert.equal(new Set(economyNames).size, 300);\n  assert.ok(client.prefixCommands.has('eco-balance'));\n  assert.ok(client.prefixCommands.has('eco-daily'));\n  assert.ok(client.prefixCommands.has('eco-admin-give'));\n  assert.equal(client.prefixCommands.size, EXPECTED_COMMAND_NAMES.length + expectedExtra.length + 100 + 300);
   for (const [name, command] of client.prefixCommands) {
     assert.equal(command.name, name);
     assert.equal(typeof command.description, 'string');
