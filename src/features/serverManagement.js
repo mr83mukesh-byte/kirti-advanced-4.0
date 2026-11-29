@@ -5,6 +5,8 @@ import { serverFeatureStore } from '../database/serverFeatures.js';
 const SELF_ASSIGN_BLOCKED_PERMISSIONS = [
   PermissionFlagsBits.Administrator,
   PermissionFlagsBits.ManageGuild,
+  PermissionFlagsBits.ManageNicknames,
+  PermissionFlagsBits.ManageEmojisAndStickers,
   PermissionFlagsBits.ManageRoles,
   PermissionFlagsBits.ManageChannels,
   PermissionFlagsBits.ManageWebhooks,
@@ -18,7 +20,7 @@ const SELF_ASSIGN_BLOCKED_PERMISSIONS = [
   PermissionFlagsBits.ViewAuditLog,
 ];
 
-function canSelfAssign(role, botMember) {
+export function canSelfAssign(role, botMember) {
   return Boolean(role && botMember?.permissions.has(PermissionFlagsBits.ManageRoles)
     && !role.managed && role.id !== role.guild.id
     && role.position < botMember.roles.highest.position
