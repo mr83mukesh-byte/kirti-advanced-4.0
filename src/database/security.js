@@ -67,8 +67,10 @@ database.exec([
   ');',
 ].join('\n'));
 const getAutomodProfileStmt = database.prepare('SELECT enabled FROM automod_profile_settings WHERE guild_id = ? AND profile_key = ?');
+const listEnabledAutomodProfilesStmt = database.prepare('SELECT profile_key FROM automod_profile_settings WHERE guild_id = ? AND enabled = 1');
 const setAutomodProfileStmt = database.prepare("INSERT INTO automod_profile_settings (guild_id, profile_key, enabled) VALUES (?, ?, ?) ON CONFLICT(guild_id, profile_key) DO UPDATE SET enabled=excluded.enabled, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now')");
 export const automodProfileStore = Object.freeze({
   isEnabled(guildId, key) { return getAutomodProfileStmt.get(guildId, key)?.enabled === 1; },
   setEnabled(guildId, key, enabled) { if (typeof enabled !== 'boolean') throw new TypeError('enabled must be boolean'); setAutomodProfileStmt.run(guildId, key, Number(enabled)); return enabled; },
+  listEnabled(guildId) { return listEnabledAutomodProfilesStmt.all(guildId).map((row) => row.profile_key); },
 });
