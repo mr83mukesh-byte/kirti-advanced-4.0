@@ -12,7 +12,7 @@ export async function execute(message, args) {
   if (!message.guild) return;
   const [action = 'status', ...values] = args;
   const configuredOwnerId = process.env.KIRTI_OWNER_ID ?? '';
-  const isBotOwner = /^\\d{17,20}$/.test(configuredOwnerId) && message.author.id === configuredOwnerId;
+  const isBotOwner = /^\d{17,20}$/.test(configuredOwnerId) && message.author.id === configuredOwnerId;
   if (action === 'owner') {
     if (!isBotOwner) return message.reply('Only the configured KIRTI bot owner can use owner controls.');
     const [ownerAction] = values;
