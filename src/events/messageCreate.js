@@ -9,6 +9,9 @@ export async function execute(client, message) {
   const removed = await inspectMessage(message);
   if (removed || !message.guild) return;
   const prefix = serverFeatureStore.getSettings(message.guild.id).prefix;
-  if (!message.content?.startsWith(prefix)) await awardMessageXp(message);
+  if (!message.content?.startsWith(prefix)) {
+    try { await awardMessageXp(message); }
+    catch (error) { console.error('[KIRTI] XP award failed:', error); }
+  }
   await dispatchPrefixCommand(message, client, prefix);
 }
