@@ -18,7 +18,12 @@ const cleanupTimer = setInterval(() => {
     if (active.length) joinWindows.set(key, active);
     else joinWindows.delete(key);
   }
-  for (const [guildId, until] of activeRaidUntil) if (until <= now) activeRaidUntil.delete(guildId);
+  for (const [guildId, until] of activeRaidUntil) {
+    if (until <= now) {
+      activeRaidUntil.delete(guildId);
+      joinWindows.delete(guildId);
+    }
+  }
 }, 60_000);
 cleanupTimer.unref();
 const INVITE_PATTERN = /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/[\w-]+/i;
@@ -114,6 +119,10 @@ export async function inspectMemberJoin(member) {
 
   const now = Date.now();
   const guildId = member.guild.id;
+  if ((activeRaidUntil.get(guildId) ?? 0) <= now) {
+    activeRaidUntil.delete(guildId);
+    joinWindows.delete(guildId);
+  }
   const joins = (joinWindows.get(guildId) ?? []).filter((entry) => now - entry.joinedAt <= settings.raidWindowSeconds * 1000);
   joins.push({ joinedAt: now, member });
   joinWindows.set(guildId, joins);
