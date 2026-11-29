@@ -2,7 +2,7 @@ import { requestAiAssistant } from '../../features/aiAssistant.js';
 
 const DOMAINS = ["assistant","study","mathematics","science","biology","physics","chemistry","history","geography","english","hindi","sanskrit","writing","grammar","coding","web-development","discord","gaming","roblox","blox-fruits","productivity","planning","research","creativity","communication","career","business","marketing","design","cybersecurity"];
 const TASKS = ["explain","summarize","simplify","brainstorm","outline","draft","rewrite","proofread","translate","compare","quiz","flashcards","checklist","plan","troubleshoot","examples","pros-cons","faq","feedback","ideas"];
-const HELP_TASKS = new Set(['help', 'status']);
+const ASSISTANT_TASKS = ['help', 'status', ...TASKS.slice(0, 18)];
 const cooldowns = new Map();
 const COOLDOWN_MS = 8_000;
 
@@ -52,7 +52,7 @@ async function executeTask(message, domain, task, args) {
   }
 }
 
-export const commands = DOMAINS.flatMap((domain) => TASKS.map((task) => ({
+export const commands = DOMAINS.flatMap((domain) => (domain === 'assistant' ? ASSISTANT_TASKS : TASKS).map((task) => ({
   name: `ai-${domain}-${task}`,
   description: describe(domain, task),
   category: 'AI Assistant',
