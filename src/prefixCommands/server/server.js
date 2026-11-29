@@ -58,7 +58,8 @@ export async function execute(message, args) {
     }
     if (action === 'schedule') {
       if (!has(PermissionFlagsBits.ManageGuild)) return message.reply('Manage Server permission is required.');
-      const channelId = values[0]?.match(/^<#(\d{17,20})>$/)?.[1] ?? values.shift();
+      const rawChannel = values.shift();
+      const channelId = rawChannel?.match(/^<#(\d{17,20})>$/)?.[1] ?? rawChannel;
       const sendAt = values.shift();
       const content = values.join(' ');
       const channel = await message.guild.channels.fetch(channelId).catch(() => null);
