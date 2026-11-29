@@ -4,9 +4,9 @@ import { loadCommands, getCommandPayload } from '../src/handlers/commandHandler.
 import { dispatchPrefixCommand, loadPrefixCommands } from '../src/handlers/prefixCommandHandler.js';
 
 const EXPECTED_COMMAND_NAMES = [
-  'automod', 'avatar', 'ban', 'botinfo', 'embed', 'help', 'invite',
+  'automod', 'avatar', 'ban', 'birthday', 'botinfo', 'embed', 'fun', 'giveaway', 'help', 'invite',
   'kick', 'level', 'logging', 'ping', 'poll', 'purge', 'role', 'say', 'security',
-  'server', 'serverinfo', 'slowmode', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
+  'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
 ];
 
