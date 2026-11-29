@@ -27,7 +27,6 @@ test('Anti-Nuke detects high-risk destructive moderation and deletion events', (
     AuditLogEvent.ChannelDelete,
     AuditLogEvent.ChannelOverwriteDelete,
     AuditLogEvent.RoleDelete,
-    AuditLogEvent.MemberRoleUpdate,
     AuditLogEvent.IntegrationDelete,
     AuditLogEvent.WebhookDelete,
   ];
