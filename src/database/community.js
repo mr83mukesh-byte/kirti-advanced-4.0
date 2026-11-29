@@ -13,7 +13,8 @@ database.exec([
   ');',
   'CREATE TABLE IF NOT EXISTS giveaways (',
   'id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL, message_id TEXT, prize TEXT NOT NULL, ends_at TEXT NOT NULL,',
-  "status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','ending','ended','failed'))",
+  "status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','ending','ended','failed')) ,",
+  'winner_id TEXT, winner_decided INTEGER NOT NULL DEFAULT 0 CHECK(winner_decided IN (0, 1))',
   ');',
   'CREATE TABLE IF NOT EXISTS giveaway_entries (',
   'giveaway_id INTEGER NOT NULL, member_id TEXT NOT NULL,',
@@ -28,6 +29,11 @@ database.exec([
   'source_message_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, starboard_message_id TEXT NOT NULL',
   ');',
 ].join('\n'));
+
+// Upgrade databases created before persistent giveaway winner selection.
+const giveawayColumns = new Set(database.prepare('PRAGMA table_info(giveaways)').all().map((column) => column.name));
+if (!giveawayColumns.has('winner_id')) database.exec('ALTER TABLE giveaways ADD COLUMN winner_id TEXT');
+if (!giveawayColumns.has('winner_decided')) database.exec('ALTER TABLE giveaways ADD COLUMN winner_decided INTEGER NOT NULL DEFAULT 0 CHECK(winner_decided IN (0, 1))');
 
 const getSettingsStmt = database.prepare('SELECT * FROM community_settings WHERE guild_id = ?');
 const saveSettingsStmt = database.prepare([
@@ -48,6 +54,7 @@ const countGiveawayEntriesStmt = database.prepare('SELECT COUNT(*) AS count FROM
 const listGiveawayEntriesStmt = database.prepare('SELECT member_id FROM giveaway_entries WHERE giveaway_id = ? ORDER BY member_id');
 const dueGiveawaysStmt = database.prepare("SELECT * FROM giveaways WHERE status = 'pending' AND ends_at <= ? ORDER BY ends_at LIMIT 25");
 const claimGiveawayStmt = database.prepare("UPDATE giveaways SET status = 'ending' WHERE id = ? AND status = 'pending'");
+const saveGiveawayWinnerStmt = database.prepare("UPDATE giveaways SET winner_id = ?, winner_decided = 1 WHERE id = ? AND status = 'ending' AND winner_decided = 0");
 const recoverEndingGiveawaysStmt = database.prepare("UPDATE giveaways SET status = 'pending' WHERE status = 'ending'");
 const finishGiveawayStmt = database.prepare("UPDATE giveaways SET status = 'ended' WHERE id = ? AND status = 'ending'");
 const createBirthdayStmt = database.prepare('INSERT INTO birthdays (guild_id, member_id, month, day, last_announced_year) VALUES (?, ?, ?, ?, 0) ON CONFLICT(guild_id, member_id) DO UPDATE SET month=excluded.month, day=excluded.day, last_announced_year=0');
@@ -102,6 +109,7 @@ export const communityStore = Object.freeze({
   getGiveawayEntries(id) { return listGiveawayEntriesStmt.all(id).map((row) => row.member_id); },
   getDueGiveaways(now = new Date().toISOString()) { return dueGiveawaysStmt.all(now); },
   claimGiveaway(id) { return claimGiveawayStmt.run(id).changes > 0; },
+  saveGiveawayWinner(id, winnerId) { return saveGiveawayWinnerStmt.run(winnerId, id).changes > 0; },
   recoverEndingGiveaways() { return recoverEndingGiveawaysStmt.run().changes; },
   finishGiveaway(id) { return finishGiveawayStmt.run(id).changes > 0; },
   setBirthday(guildId, memberId, month, day) {
