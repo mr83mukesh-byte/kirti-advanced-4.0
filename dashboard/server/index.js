@@ -450,11 +450,11 @@ async function fetchDiscordMember(guildId, userId) {
   }
 }
 function validateSnowflake(value) {
-  return typeof value === 'string' && /^\\d{17,20}$/.test(value);
+  return typeof value === 'string' && /^\d{17,20}$/.test(value);
 }
 function parseModerationDuration(value) {
   if (typeof value !== 'string') return null;
-  const match = value.trim().match(/^(\\d{1,5})(s|m|h|d)$/i);
+  const match = value.trim().match(/^(\d{1,5})(s|m|h|d)$/i);
   if (!match) return null;
   const multiplier = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[match[2].toLowerCase()];
   const ms = Number(match[1]) * multiplier;
@@ -482,7 +482,8 @@ async function moderationContext(req, action) {
 async function moderationChannel(context, channelId, required) {
   if (!validateSnowflake(channelId)) { const error = new Error('Provide a valid channel ID.'); error.status = 400; throw error; }
   const channel = await discordRequest(`https://discord.com/api/v10/channels/${channelId}`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } });
-  if (channel.guild_id !== context.guild.id) { const error = new Error('The selected channel is not in this server.'); error.status = 400; throw error; }\n  if (![0, 5].includes(channel.type)) { const error = new Error('Choose a text or announcement channel.'); error.status = 400; throw error; }
+  if (channel.guild_id !== context.guild.id) { const error = new Error('The selected channel is not in this server.'); error.status = 400; throw error; }
+  if (![0, 5].includes(channel.type)) { const error = new Error('Choose a text or announcement channel.'); error.status = 400; throw error; }
   const actorChannelBits = effectiveChannelPermissions(context.actorBits, context.actor, channel, context.guild.id);
   const botChannelBits = effectiveChannelPermissions(context.botBits, context.bot, channel, context.guild.id);
   if ((actorChannelBits & required) !== required) { const error = new Error('You lack the required permission in that channel.'); error.status = 403; throw error; }
@@ -547,7 +548,8 @@ app.post('/api/v1/servers/:guildId/moderation/:action', requireSession, async (r
         });
       }
     } else {
-      const channelPermissions = MODERATION_PERMISSIONS[action] | (1n << 10n) | (action === 'purge' ? (1n << 16n) : 0n);\n      const channel = await moderationChannel(context, body.channelId, channelPermissions);
+      const channelPermissions = MODERATION_PERMISSIONS[action] | (1n << 10n) | (action === 'purge' ? (1n << 16n) : 0n);
+      const channel = await moderationChannel(context, body.channelId, channelPermissions);
       if (action === 'slowmode') {
         const seconds = Number(body.seconds);
         if (!Number.isInteger(seconds) || seconds < 0 || seconds > 21600) return res.status(400).json({ error: 'Slowmode must be 0–21600 seconds.' });
