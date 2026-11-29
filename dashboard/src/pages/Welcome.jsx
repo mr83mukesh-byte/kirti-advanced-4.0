@@ -13,6 +13,7 @@ export default function Welcome() {
  <label className="settings-row"><span>Enable welcome messages</span><input type="checkbox" checked={data.welcomeEnabled} onChange={e=>change('welcomeEnabled',e.target.checked)}/></label>
  <label className="settings-row"><span>Welcome channel ID</span><input value={data.welcomeChannelId||''} onChange={e=>change('welcomeChannelId',e.target.value||null)} placeholder="Channel ID"/></label>
  <label className="settings-row"><span>Welcome message</span><textarea value={data.welcomeMessage} maxLength={1500} onChange={e=>change('welcomeMessage',e.target.value)}/></label>
+ <label className="settings-row"><span>Use an embed for welcome messages</span><input type="checkbox" checked={data.welcomeEmbed} onChange={e=>change('welcomeEmbed',e.target.checked)}/></label>
  <label className="settings-row"><span>Enable goodbye messages</span><input type="checkbox" checked={data.goodbyeEnabled} onChange={e=>change('goodbyeEnabled',e.target.checked)}/></label>
  <label className="settings-row"><span>Goodbye channel ID</span><input value={data.goodbyeChannelId||''} onChange={e=>change('goodbyeChannelId',e.target.value||null)} placeholder="Channel ID"/></label>
  <label className="settings-row"><span>Goodbye message</span><textarea value={data.goodbyeMessage} maxLength={1500} onChange={e=>change('goodbyeMessage',e.target.value)}/></label>
