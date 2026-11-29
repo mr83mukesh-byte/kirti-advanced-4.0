@@ -149,7 +149,7 @@ async function getCurrentUserGuilds(session, sessionHash) {
     if (guild.owner) return true;
     try {
       const permissions = BigInt(guild.permissions || '0');
-      return (permissions & ((1n << 3n) | (1n << 5n))) !== 0n;
+      const dashboardAccess = (1n << 3n) | (1n << 5n) | (1n << 1n) | (1n << 2n) | (1n << 4n) | (1n << 13n) | (1n << 40n);\n      return (permissions & dashboardAccess) !== 0n;
     } catch {
       return false;
     }
@@ -301,13 +301,22 @@ app.get('/api/v1/servers/:guildId/overview', requireSession, async (req, res) =>
 });
 
 
-async function authorizeGuild(req, guildId) {
+async function authorizeGuild(req, guildId, { allowModeration = false } = {}) {
   if (!/^\d{17,20}$/.test(guildId)) {
     const error = new Error('Invalid server ID.'); error.status = 400; throw error;
   }
   const guilds = await getCurrentUserGuilds(req.dashboardSession, req.sessionHash);
-  if (!guilds.some((guild) => guild.id === guildId)) {
-    const error = new Error('Manage Server or Administrator permission is required.'); error.status = 403; throw error;
+  const userGuild = guilds.find((guild) => guild.id === guildId);
+  if (!userGuild) {
+    const error = new Error('You do not have dashboard access to this server.'); error.status = 403; throw error;
+  }
+  if (!userGuild.owner) {
+    const permissions = BigInt(userGuild.permissions || '0');
+    const adminAccess = (permissions & ((1n << 3n) | (1n << 5n))) !== 0n;
+    const moderationAccess = (permissions & ((1n << 1n) | (1n << 2n) | (1n << 4n) | (1n << 13n) | (1n << 40n))) !== 0n;
+    if (!adminAccess && !(allowModeration && moderationAccess)) {
+      const error = new Error('Manage Server or Administrator permission is required for server settings.'); error.status = 403; throw error;
+    }
   }
   return discordRequest(`https://discord.com/api/v10/guilds/${guildId}`, {
     headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
