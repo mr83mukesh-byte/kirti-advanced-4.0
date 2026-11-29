@@ -14,6 +14,8 @@ const ACTION_LABELS = new Map([
   [AuditLogEvent.WebhookDelete, 'webhook deletions'],
 ]);
 
+export function isHighRiskAntiNukeAction(action) { return ACTION_LABELS.has(action); }
+
 const cleanup = setInterval(() => {
   const cutoff = Date.now() - 120_000;
   for (const [key, events] of windows) {
