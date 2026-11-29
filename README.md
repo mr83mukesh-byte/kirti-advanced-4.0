@@ -1,6 +1,6 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 36 slash command definitions and 451 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
+KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 36 slash command definitions and 1,051 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
@@ -96,6 +96,14 @@ GitHub Actions runs the Node test suite and dashboard production build on pushes
 - Scheduled announcement times and birthday announcements use the bot host's UTC clock.
 - This branch has not been merged or deployed by these repository edits.
 
+
+## Command totals
+
+- Prefix command definitions: **1,051**
+- Slash command definitions: **36**
+- Total loaded command definitions: **1,087**
+
+These are command definitions, not 1,087 separate feature engines. The 600 AI commands share one provider-backed handler.
 
 ## AI Assistant (600 prefix commands)
 
