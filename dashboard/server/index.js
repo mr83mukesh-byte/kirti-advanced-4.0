@@ -46,6 +46,11 @@ const insertSession = db.prepare(`INSERT INTO dashboard_sessions
 const findSession = db.prepare('SELECT * FROM dashboard_sessions WHERE session_hash = ? AND expires_at > ?');
 const updateTokens = db.prepare('UPDATE dashboard_sessions SET access_token = ?, refresh_token = ?, token_expires_at = ? WHERE session_hash = ?');
 const deleteSession = db.prepare('DELETE FROM dashboard_sessions WHERE session_hash = ?');
+const cleanupExpired = db.transaction((now) => {
+  db.prepare('DELETE FROM dashboard_oauth_states WHERE expires_at <= ?').run(now);
+  db.prepare('DELETE FROM dashboard_sessions WHERE expires_at <= ?').run(now);
+});
+cleanupExpired(Date.now());
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 function encrypt(value) {
@@ -100,8 +105,14 @@ async function refreshAccessToken(session, sessionHash) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
   });
-  updateTokens.run(encrypt(tokens.access_token), encrypt(tokens.refresh_token), Date.now() + tokens.expires_in * 1000, sessionHash);
-  return { ...session, access_token: encrypt(tokens.access_token), refresh_token: encrypt(tokens.refresh_token), token_expires_at: Date.now() + tokens.expires_in * 1000 };
+  if (!tokens?.access_token || !tokens?.refresh_token || !Number.isFinite(tokens.expires_in)) {
+    throw new Error('Discord returned an invalid token refresh response.');
+  }
+  const encryptedAccessToken = encrypt(tokens.access_token);
+  const encryptedRefreshToken = encrypt(tokens.refresh_token);
+  const tokenExpiresAt = Date.now() + tokens.expires_in * 1000;
+  updateTokens.run(encryptedAccessToken, encryptedRefreshToken, tokenExpiresAt, sessionHash);
+  return { ...session, access_token: encryptedAccessToken, refresh_token: encryptedRefreshToken, token_expires_at: tokenExpiresAt };
 }
 async function getCurrentUserGuilds(session, sessionHash) {
   const fresh = await refreshAccessToken(session, sessionHash);
@@ -146,7 +157,9 @@ app.get('/api/v1/auth/discord', (req, res) => {
   const state = randomBytes(32).toString('hex');
   const verifier = randomBytes(48).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
-  insertState.run(hash(state), verifier, Date.now() + 10 * 60 * 1000);
+  const now = Date.now();
+  cleanupExpired(now);
+  insertState.run(hash(state), verifier, now + 10 * 60 * 1000);
   const url = new URL('https://discord.com/oauth2/authorize');
   url.search = new URLSearchParams({
     client_id: process.env.DISCORD_CLIENT_ID,
@@ -186,7 +199,9 @@ app.get('/api/v1/auth/callback', async (req, res) => {
     const user = await discordRequest('https://discord.com/api/v10/users/@me', {
       headers: { Authorization: `Bearer ${tokens.access_token}` },
     });
-    if (!user?.id || !user?.username) return res.status(502).send('Discord did not return a valid account.');
+    if (!user?.id || !user?.username || !tokens?.access_token || !tokens?.refresh_token || !Number.isFinite(tokens.expires_in)) {
+      return res.status(502).send('Discord did not return a valid account or token response.');
+    }
     const sessionId = randomBytes(32).toString('hex');
     const now = Date.now();
     insertSession.run(
@@ -254,7 +269,8 @@ app.get('/api/v1/servers/:guildId/overview', requireSession, async (req, res) =>
 
 app.post('/api/v1/logout', requireSession, (req, res) => {
   const origin = req.get('origin');
-  if (origin && origin !== `${req.protocol}://${req.get('host')}`) return res.status(403).json({ error: 'Invalid request origin.' });
+  const expectedOrigin = process.env.DASHBOARD_ORIGIN || `${req.protocol}://${req.get('host')}`;
+  if (!origin || origin !== expectedOrigin) return res.status(403).json({ error: 'Invalid request origin.' });
   deleteSession.run(req.sessionHash);
   res.clearCookie('kirti_session', cookieOptions(0));
   res.status(204).end();
