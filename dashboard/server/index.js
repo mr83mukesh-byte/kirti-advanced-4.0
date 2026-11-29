@@ -396,14 +396,174 @@ app.delete('/api/v1/servers/:guildId/automod/:ruleId', requireSession, async (re
   } catch (error) { routeError(res, error); }
 });
 
+const MODERATION_PERMISSIONS = {
+  ban: 1n << 2n,
+  kick: 1n << 1n,
+  timeout: 1n << 40n,
+  purge: 1n << 13n,
+  slowmode: 1n << 4n,
+};
+const ADMINISTRATOR = 1n << 3n;
+const DISCORD_EPOCH = 1420070400000n;
+const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000;
+
+function rolePermissions(guildId, member, roles) {
+  const ids = new Set([guildId, ...(member.roles || [])]);
+  return roles.filter((role) => ids.has(role.id)).reduce((bits, role) => bits | BigInt(role.permissions || '0'), 0n);
+}
+function highestRolePosition(member, roles) {
+  const ids = new Set([member.guild_id, ...(member.roles || [])]);
+  return Math.max(0, ...roles.filter((role) => ids.has(role.id)).map((role) => Number(role.position) || 0));
+}
+function effectiveChannelPermissions(base, member, channel, guildId) {
+  if ((base & ADMINISTRATOR) !== 0n) return (1n << 53n) - 1n;
+  const overwrites = channel.permission_overwrites || [];
+  const everyone = overwrites.find((item) => item.id === guildId && item.type === 0);
+  let bits = base;
+  if (everyone) bits = (bits & ~BigInt(everyone.deny)) | BigInt(everyone.allow);
+  const memberRoleIds = new Set(member.roles || []);
+  const roleOverwrites = overwrites.filter((item) => item.type === 0 && memberRoleIds.has(item.id));
+  const roleDeny = roleOverwrites.reduce((value, item) => value | BigInt(item.deny), 0n);
+  const roleAllow = roleOverwrites.reduce((value, item) => value | BigInt(item.allow), 0n);
+  bits = (bits & ~roleDeny) | roleAllow;
+  const memberOverwrite = overwrites.find((item) => item.type === 1 && item.id === member.user?.id);
+  if (memberOverwrite) bits = (bits & ~BigInt(memberOverwrite.deny)) | BigInt(memberOverwrite.allow);
+  return bits;
+}
+async function fetchDiscordMember(guildId, userId) {
+  try {
+    return await discordRequest(`https://discord.com/api/v10/guilds/${guildId}/members/${userId}`, {
+      headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+    });
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+}
+function validateSnowflake(value) {
+  return typeof value === 'string' && /^\\d{17,20}$/.test(value);
+}
+function parseModerationDuration(value) {
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(/^(\\d{1,5})(s|m|h|d)$/i);
+  if (!match) return null;
+  const multiplier = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[match[2].toLowerCase()];
+  const ms = Number(match[1]) * multiplier;
+  return Number.isSafeInteger(ms) && ms >= 1000 && ms <= MAX_TIMEOUT_MS ? ms : null;
+}
+async function moderationContext(req, action) {
+  const guild = await authorizeGuild(req, req.params.guildId);
+  const [roles, actor, bot] = await Promise.all([
+    discordRequest(`https://discord.com/api/v10/guilds/${guild.id}/roles`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } }),
+    fetchDiscordMember(guild.id, req.dashboardSession.user_id),
+    fetchDiscordMember(guild.id, (await discordRequest('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } })).id),
+  ]);
+  if (!actor || !bot) { const error = new Error('Moderator or bot membership could not be verified.'); error.status = 403; throw error; }
+  const actorBits = rolePermissions(guild.id, actor, roles);
+  const botBits = rolePermissions(guild.id, bot, roles);
+  const required = MODERATION_PERMISSIONS[action];
+  if (!required || ((actorBits & ADMINISTRATOR) === 0n && (actorBits & required) !== required)) {
+    const error = new Error('Your Discord account lacks the permission required for this action.'); error.status = 403; throw error;
+  }
+  if ((botBits & ADMINISTRATOR) === 0n && (botBits & required) !== required) {
+    const error = new Error('KIRTI lacks the required server permission.'); error.status = 403; throw error;
+  }
+  return { guild, roles, actor, bot, actorBits, botBits };
+}
+async function moderationChannel(context, channelId, required) {
+  if (!validateSnowflake(channelId)) { const error = new Error('Provide a valid channel ID.'); error.status = 400; throw error; }
+  const channel = await discordRequest(`https://discord.com/api/v10/channels/${channelId}`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } });
+  if (channel.guild_id !== context.guild.id) { const error = new Error('The selected channel is not in this server.'); error.status = 400; throw error; }
+  const actorChannelBits = effectiveChannelPermissions(context.actorBits, context.actor, channel, context.guild.id);
+  const botChannelBits = effectiveChannelPermissions(context.botBits, context.bot, channel, context.guild.id);
+  if ((actorChannelBits & required) !== required) { const error = new Error('You lack the required permission in that channel.'); error.status = 403; throw error; }
+  if ((botChannelBits & required) !== required) { const error = new Error('KIRTI lacks the required permission in that channel.'); error.status = 403; throw error; }
+  return channel;
+}
+async function moderationTarget(context, targetId) {
+  if (!validateSnowflake(targetId)) { const error = new Error('Provide a valid Discord member ID.'); error.status = 400; throw error; }
+  if (targetId === context.guild.owner_id || targetId === reqOwnerId(context)) { const error = new Error('The server owner cannot be moderated.'); error.status = 403; throw error; }
+  if (targetId === context.actor.user?.id) { const error = new Error('You cannot moderate yourself.'); error.status = 400; throw error; }
+  const target = await fetchDiscordMember(context.guild.id, targetId);
+  if (!target) { const error = new Error('That user is not a member of this server.'); error.status = 404; throw error; }
+  const actorPosition = highestRolePosition(context.actor, context.roles);
+  const botPosition = highestRolePosition(context.bot, context.roles);
+  const targetPosition = highestRolePosition(target, context.roles);
+  if (context.actor.user?.id !== context.guild.owner_id && targetPosition >= actorPosition) { const error = new Error('Your highest role must be above the target member.'); error.status = 403; throw error; }
+  if (targetPosition >= botPosition) { const error = new Error('KIRTI highest role must be above the target member.'); error.status = 403; throw error; }
+  return target;
+}
+function reqOwnerId(context) { return context.guild.owner_id; }
+
 app.get('/api/v1/servers/:guildId/moderation', requireSession, async (req, res) => {
   try {
     const guild = await authorizeGuild(req, req.params.guildId);
+    const [actor, roles] = await Promise.all([
+      fetchDiscordMember(guild.id, req.dashboardSession.user_id),
+      discordRequest(`https://discord.com/api/v10/guilds/${guild.id}/roles`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } }),
+    ]);
+    if (!actor) { const error = new Error('Your account is not a member of this server.'); error.status = 403; throw error; }
+    const bits = rolePermissions(guild.id, actor, roles);
     res.set('Cache-Control', 'no-store').json({
       server: { id: guild.id, name: guild.name },
-      available: ['ban', 'kick', 'timeout', 'warnings', 'purge', 'slowmode'],
-      execution: 'Use Discord commands; dashboard moderation actions are not enabled until target and bot role-hierarchy checks are implemented.',
+      permissions: Object.fromEntries(Object.entries(MODERATION_PERMISSIONS).map(([name, bit]) => [name, (bits & ADMINISTRATOR) !== 0n || (bits & bit) === bit])),
+      available: Object.keys(MODERATION_PERMISSIONS),
     });
+  } catch (error) { routeError(res, error); }
+});
+app.post('/api/v1/servers/:guildId/moderation/:action', requireSession, async (req, res) => {
+  const action = req.params.action;
+  if (!Object.hasOwn(MODERATION_PERMISSIONS, action)) return res.status(404).json({ error: 'Unknown moderation action.' });
+  try {
+    const context = await moderationContext(req, action);
+    const body = req.body || {};
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length > 500) return res.status(400).json({ error: 'Reason must be 500 characters or fewer.' });
+    let targetId = body.userId;
+    if (['ban', 'kick', 'timeout'].includes(action)) {
+      const target = await moderationTarget(context, targetId);
+      if (action === 'ban') {
+        await discordRequest(`https://discord.com/api/v10/guilds/${context.guild.id}/bans/${targetId}`, {
+          method: 'PUT', headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json', 'X-Audit-Log-Reason': encodeURIComponent(reason || 'Dashboard moderation action') },
+          body: JSON.stringify({ delete_message_seconds: 0 }),
+        });
+      } else if (action === 'kick') {
+        await discordRequest(`https://discord.com/api/v10/guilds/${context.guild.id}/members/${targetId}`, {
+          method: 'DELETE', headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'X-Audit-Log-Reason': encodeURIComponent(reason || 'Dashboard moderation action') },
+        });
+      } else {
+        const duration = parseModerationDuration(body.duration);
+        if (!duration) return res.status(400).json({ error: 'Timeout duration must be 1s–28d, such as 10m or 2h.' });
+        await discordRequest(`https://discord.com/api/v10/guilds/${context.guild.id}/members/${targetId}`, {
+          method: 'PATCH', headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json', 'X-Audit-Log-Reason': encodeURIComponent(reason || 'Dashboard moderation action') },
+          body: JSON.stringify({ communication_disabled_until: new Date(Date.now() + duration).toISOString() }),
+        });
+      }
+    } else {
+      const channel = await moderationChannel(context, body.channelId, MODERATION_PERMISSIONS[action]);
+      if (action === 'slowmode') {
+        const seconds = Number(body.seconds);
+        if (!Number.isInteger(seconds) || seconds < 0 || seconds > 21600) return res.status(400).json({ error: 'Slowmode must be 0–21600 seconds.' });
+        await discordRequest(`https://discord.com/api/v10/channels/${channel.id}`, {
+          method: 'PATCH', headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json', 'X-Audit-Log-Reason': encodeURIComponent(reason || 'Dashboard moderation action') },
+          body: JSON.stringify({ rate_limit_per_user: seconds }),
+        });
+      } else if (action === 'purge') {
+        const amount = Number(body.amount);
+        if (!Number.isInteger(amount) || amount < 1 || amount > 100) return res.status(400).json({ error: 'Purge amount must be 1–100.' });
+        const messages = await discordRequest(`https://discord.com/api/v10/channels/${channel.id}/messages?limit=${amount}`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } });
+        const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+        const eligible = messages.filter((message) => Number((BigInt(message.id) >> 22n) + DISCORD_EPOCH) > cutoff).map((message) => message.id);
+        if (eligible.length === 1) {
+          await discordRequest(`https://discord.com/api/v10/channels/${channel.id}/messages/${eligible[0]}`, { method: 'DELETE', headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } });
+        } else if (eligible.length > 1) {
+          await discordRequest(`https://discord.com/api/v10/channels/${channel.id}/messages/bulk-delete`, { method: 'POST', headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: eligible }) });
+        }
+        res.json({ ok: true, message: `Deleted ${eligible.length} eligible recent messages. Older messages were skipped.` });
+        return;
+      }
+    }
+    res.json({ ok: true, message: `${action[0].toUpperCase() + action.slice(1)} action completed successfully.` });
   } catch (error) { routeError(res, error); }
 });
 
