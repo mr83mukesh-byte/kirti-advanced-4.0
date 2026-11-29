@@ -1,6 +1,6 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 36 slash command definitions and 1,051 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
+KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 1,052 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
@@ -28,7 +28,7 @@ The bot loads slash modules recursively from `src/commands`, prefix modules from
 
 ## Feature overview
 
-- **Moderation:** ban, kick, timeout, purge, warnings, role management, slowmode, and Discord native AutoMod.
+- **Moderation:** ban, kick, timeout, purge, persistent warnings, role management, slowmode, Discord native AutoMod, and per-server moderation action logs that use the configured logging channel and event toggle.
 - **Security (Batch 8):** configurable anti-spam, anti-link and anti-invite deletion; join-burst raid alerts; account-age alerts; staff alert channel; Manage Server configuration checks. Account-age and raid detection alert staff for manual review; they do not automatically kick members.
 - **Tickets (Batch 11):** private ticket channels, staff role access, optional category, panel button, close button, and text transcripts. Transcript export fetches up to the latest 1,000 messages.
 - **Server management (Batch 12):** reaction-role buttons, autorole, custom prefix commands, configurable prefix, scheduled announcements, nickname changes, and member role updates.
@@ -100,9 +100,10 @@ GitHub Actions runs the Node test suite and dashboard production build on pushes
 
 ## Command totals
 
-- Prefix command definitions: **1,051**
-- Slash command definitions: **36**
-- Total loaded command definitions: **1,087**
+- Prefix command definitions: **1,052**
+- Top-level slash command definitions: **43**
+- Slash actions including subcommands: **155+**
+- Total loaded top-level command definitions: **1,095**
 
 These are command definitions, not 1,087 separate feature engines. The 600 AI commands share one provider-backed handler.
 
