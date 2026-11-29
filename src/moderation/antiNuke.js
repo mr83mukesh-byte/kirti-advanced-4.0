@@ -27,6 +27,10 @@ const cleanup = setInterval(() => {
 cleanup.unref();
 
 async function alert(guild, settings, text) {
+  if (!settings.alertChannelId && !guild.systemChannel) {
+    console.warn('[KIRTI] Anti-Nuke alert has no configured or system channel:', guild.id, text);
+    return;
+  }
   try {
     const channel = settings.alertChannelId
       ? await guild.channels.fetch(settings.alertChannelId)
