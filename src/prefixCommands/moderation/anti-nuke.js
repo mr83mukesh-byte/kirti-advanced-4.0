@@ -11,6 +11,24 @@ export const userPermissions = [];
 export async function execute(message, args) {
   if (!message.guild) return;
   const [action = 'status', ...values] = args;
+  const configuredOwnerId = process.env.KIRTI_OWNER_ID ?? '';
+  const isBotOwner = /^\\d{17,20}$/.test(configuredOwnerId) && message.author.id === configuredOwnerId;
+  if (action === 'owner') {
+    if (!isBotOwner) return message.reply('Only the configured KIRTI bot owner can use owner controls.');
+    const [ownerAction] = values;
+    if (ownerAction === 'status') {
+      const s = antiNukeStore.get(message.guild.id);
+      return message.reply('Anti-Nuke in this server: **' + (s.enabled ? 'ON' : 'OFF') + '**.');
+    }
+    if (ownerAction === 'on' || ownerAction === 'off') {
+      const s = antiNukeStore.save(message.guild.id, { enabled: ownerAction === 'on' });
+      return message.reply('Bot-owner control: Anti-Nuke is now **' + (s.enabled ? 'ON' : 'OFF') + '** in **' + message.guild.name + '**.');
+    }
+    return message.reply('Usage: +anti-nuke owner on|off|status');
+  }
+  if (!isBotOwner && !message.member?.permissions?.has(PermissionFlagsBits.ManageGuild)) {
+    return message.reply('You need Manage Server permission to configure Anti-Nuke.');
+  }
   try {
     if (action === 'status') {
       const s = antiNukeStore.get(message.guild.id);
