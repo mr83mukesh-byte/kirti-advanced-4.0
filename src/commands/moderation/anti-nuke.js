@@ -3,7 +3,7 @@ import { antiNukeStore } from '../../database/antiNuke.js';
 
 export const category = 'Moderation';
 export const userPermissions = [PermissionFlagsBits.ManageGuild];
-export const botPermissions = [PermissionFlagsBits.ViewAuditLog, PermissionFlagsBits.ModerateMembers];
+export const botPermissions = [PermissionFlagsBits.ViewAuditLog];
 
 export const data = new SlashCommandBuilder()
   .setName('anti-nuke')
