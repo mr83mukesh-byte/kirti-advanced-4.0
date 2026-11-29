@@ -17,7 +17,7 @@ function userError(message) {
 
 function validateTemplate(template) {
   if (typeof template !== 'string' || !template.trim()) throw userError('The message template cannot be empty.');
-  if (template.trim().length > 2000) throw userError('The message template must be 2000 characters or fewer.');
+  if (template.trim().length > 1500) throw userError('The message template must be 1500 characters or fewer.');
   return template.trim();
 }
 
