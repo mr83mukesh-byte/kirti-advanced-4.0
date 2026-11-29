@@ -6,28 +6,12 @@ const ACTION_LABELS = new Map([
   [AuditLogEvent.MemberBanAdd, 'member bans'],
   [AuditLogEvent.MemberKick, 'member kicks'],
   [AuditLogEvent.MemberPrune, 'member prunes'],
-  [AuditLogEvent.ChannelCreate, 'channel creations'],
-  [AuditLogEvent.ChannelUpdate, 'channel updates'],
   [AuditLogEvent.ChannelDelete, 'channel deletions'],
-  [AuditLogEvent.ChannelOverwriteCreate, 'permission overwrite creations'],
-  [AuditLogEvent.ChannelOverwriteUpdate, 'permission overwrite updates'],
   [AuditLogEvent.ChannelOverwriteDelete, 'permission overwrite deletions'],
-  [AuditLogEvent.RoleCreate, 'role creations'],
-  [AuditLogEvent.RoleUpdate, 'role updates'],
   [AuditLogEvent.RoleDelete, 'role deletions'],
   [AuditLogEvent.MemberRoleUpdate, 'member role changes'],
-  [AuditLogEvent.EmojiCreate, 'emoji creations'],
-  [AuditLogEvent.EmojiUpdate, 'emoji updates'],
-  [AuditLogEvent.EmojiDelete, 'emoji deletions'],
-  [AuditLogEvent.StickerCreate, 'sticker creations'],
-  [AuditLogEvent.StickerUpdate, 'sticker updates'],
-  [AuditLogEvent.StickerDelete, 'sticker deletions'],
   [AuditLogEvent.IntegrationDelete, 'integration deletions'],
-  [AuditLogEvent.GuildUpdate, 'server setting changes'],
-  [AuditLogEvent.WebhookCreate, 'webhook creations'],
-  [AuditLogEvent.WebhookUpdate, 'webhook updates'],
   [AuditLogEvent.WebhookDelete, 'webhook deletions'],
-  [AuditLogEvent.BotAdd, 'bot additions'],
 ]);
 
 const cleanup = setInterval(() => {
@@ -41,9 +25,10 @@ const cleanup = setInterval(() => {
 cleanup.unref();
 
 async function alert(guild, settings, text) {
-  if (!settings.alertChannelId) return;
   try {
-    const channel = await guild.channels.fetch(settings.alertChannelId);
+    const channel = settings.alertChannelId
+      ? await guild.channels.fetch(settings.alertChannelId)
+      : guild.systemChannel;
     const me = guild.members.me;
     if (channel?.isTextBased() && me
       && channel.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
@@ -60,6 +45,11 @@ export async function inspectAuditEntry(guild, entry) {
   try { settings = antiNukeStore.get(guild.id); }
   catch (error) { console.error('[KIRTI] Anti-Nuke settings unavailable:', error); return; }
   if (!settings.enabled) return;
+  const botMember = guild.members.me;
+  if (!botMember?.permissions.has(PermissionFlagsBits.ViewAuditLog)) {
+    await alert(guild, { ...settings, alertChannelId: settings.alertChannelId ?? guild.systemChannelId }, '⚠️ KIRTI Anti-Nuke is enabled but the bot is missing View Audit Log permission. Monitoring is unavailable.');
+    return;
+  }
   if (entry.executorId === guild.ownerId || antiNukeStore.isTrusted(guild.id, entry.executorId)) return;
 
   const key = guild.id + ':' + entry.executorId;
@@ -72,14 +62,13 @@ export async function inspectAuditEntry(guild, entry) {
   // Clear before awaiting so concurrent audit events cannot repeatedly punish the same burst.
   windows.set(key, []);
   const label = ACTION_LABELS.get(entry.action);
-  let actionTaken = 'Staff review required; no destructive rollback was attempted.';
+  let actionTaken = 'Staff review required; Discord audit logs do not provide a safe automatic rollback.';
   if (settings.timeoutMinutes > 0) {
     try {
       const executor = await guild.members.fetch(entry.executorId);
       const me = guild.members.me;
       const canTimeout = me?.permissions.has(PermissionFlagsBits.ModerateMembers)
         && executor && executor.id !== guild.ownerId && executor.id !== me.id
-        && !executor.permissions.has(PermissionFlagsBits.Administrator)
         && me.roles.highest.comparePositionTo(executor.roles.highest) > 0
         && executor.moderatable;
       if (canTimeout) {
@@ -92,5 +81,5 @@ export async function inspectAuditEntry(guild, entry) {
     }
   }
   await alert(guild, settings,
-    '🚨 **KIRTI Anti-Nuke alert**\nExecutor: <@' + entry.executorId + '> (' + entry.executorId + ')\nDetected: ' + recent.length + ' destructive actions within ' + settings.windowSeconds + ' seconds. Latest: ' + label + '.\n' + actionTaken);
+    '🚨 **KIRTI Anti-Nuke alert**\nExecutor: <@' + entry.executorId + '> (' + entry.executorId + ')\nDetected: ' + recent.length + ' high-risk actions within ' + settings.windowSeconds + ' seconds. Latest: ' + label + '.\n' + actionTaken);
 }
