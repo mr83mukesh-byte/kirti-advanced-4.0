@@ -68,6 +68,17 @@ test('activity reward and cooldown are committed together', () => {
   database.close();
 });
 
+test('the 300 themed activity commands share one cooldown per member', () => {
+  const { database, store } = setup();
+  assert.deepEqual(store.activity('guild', 'member', 'eco-job-chef', 25, 120_000, 'shared-activity'), { ok: true, amount: 25 });
+  const second = store.activity('guild', 'member', 'eco-farm-apple', 30, 120_000, 'shared-activity');
+  assert.equal(second.ok, false);
+  assert.ok(second.left > 0);
+  assert.equal(store.get('guild', 'member').wallet, 25);
+  assert.equal(store.history('guild', 'member').filter(row => row.action.startsWith('eco-')).length, 1);
+  database.close();
+});
+
 test('bank moves and transfers reject invalid or unaffordable amounts without changing balances', () => {
   const { database, store } = setup();
   store.reward('guild', 'member', 'seed', 20);
