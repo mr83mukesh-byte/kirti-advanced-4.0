@@ -1,4 +1,4 @@
-import { PermissionFlagsBits } from 'discord.js';
+import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { executeRoleAction, resolveActorMember } from '../../roles/management.js';
 
 export const category = 'Moderation';
@@ -33,13 +33,11 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction) {
   if (!interaction.guild) return interaction.reply({ content: 'This command can only be used in a server.', ephemeral: true });
   try {
-    // interaction.member can be an APIInteractionGuildMember whose permissions are serialized,
-    // not a GuildMember with role hierarchy methods. Fetch a real member before authorization.
     const actor = await resolveActorMember(interaction.guild, interaction.user);
     const action = interaction.options.getSubcommand();
     const input = {};
     if (['delete', 'edit', 'add', 'remove', 'info'].includes(action)) input.role = interaction.options.getRole('role', true);
-    if (['add', 'remove'].includes(action)) input.member = await interaction.guild.members.fetch(interaction.options.getUser('member', true).id);
+    if (['add', 'remove'].includes(action)) input.member = interaction.options.getUser('member', true);
     if (action === 'create') {
       input.name = interaction.options.getString('name', true);
       input.color = interaction.options.getString('color');
