@@ -116,17 +116,6 @@ function validateBoolean(value, label) {
   return value;
 }
 
-async function logMemberRoleChange(guild, actor, member, role, eventType, operation) {
-  await emitLog(guild, eventType, {
-    title: `Member role ${operation}`,
-    description: `A role was ${operation} for a member.`,
-    fields: [
-      { name: 'Member ID', value: member.id },
-      { name: 'Role ID', value: role.id },
-      { name: 'Moderator ID', value: actor.id },
-    ],
-  });
-}
 
 export async function executeRoleAction(action, { guild, actor, botMember }, input = {}) {
   assertRoleManagementContext({ guild, actor, botMember });
@@ -176,12 +165,10 @@ export async function executeRoleAction(action, { guild, actor, botMember }, inp
     if (action === 'add') {
       if (member.roles.cache.has(role.id)) fail('That member already has this role.');
       await member.roles.add(role, `Role assigned by ${actor.id}`);
-      await logMemberRoleChange(guild, actor, member, role, 'member_role_add', 'added');
       return `Added **${role.name}** to <@${member.id}>.`;
     }
     if (!member.roles.cache.has(role.id)) fail('That member does not have this role.');
     await member.roles.remove(role, `Role removed by ${actor.id}`);
-    await logMemberRoleChange(guild, actor, member, role, 'member_role_remove', 'removed');
     return `Removed **${role.name}** from <@${member.id}>.`;
   }
   fail('Unknown role action.');
