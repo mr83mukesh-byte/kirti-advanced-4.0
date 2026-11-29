@@ -1,12 +1,13 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { serverFeatureStore } from '../database/serverFeatures.js';
+import { announceBirthdays, endDueGiveaways } from '../features/community.js';
 
 export const name = 'ready';
 export const once = true;
 
 export async function execute(client) {
   let running = false;
-  const deliverDue = async () => {
+  const runScheduledTasks = async () => {
     if (running) return;
     running = true;
     try {
@@ -27,13 +28,15 @@ export async function execute(client) {
           serverFeatureStore.finishAnnouncement(item.id, 'failed');
         }
       }
+      await endDueGiveaways(client);
+      await announceBirthdays(client);
     } catch (error) {
-      console.error('[KIRTI] Scheduled announcement worker failed:', error);
+      console.error('[KIRTI] Scheduled task worker failed:', error);
     } finally {
       running = false;
     }
   };
-  const timer = setInterval(deliverDue, 30_000);
+  const timer = setInterval(runScheduledTasks, 30_000);
   timer.unref();
-  await deliverDue();
+  await runScheduledTasks();
 }
