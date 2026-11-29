@@ -11,7 +11,7 @@ const EXPECTED_COMMAND_NAMES = [
   'kick', 'level', 'logging', 'ping', 'poll', 'profile', 'purge', 'role', 'say', 'security',
   'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
-  'info', 'utility', 'math', 'text', 'community-tools',
+  'info', 'utility', 'math', 'text', 'community-tools', 'economy',
 ].sort();
 
 const EXPECTED_PREFIX_COMMAND_COUNT = 1052;
@@ -46,6 +46,7 @@ test('serializes the complete slash deployment payload without deploying it', as
     math: ['add', 'subtract', 'multiply', 'divide', 'power', 'remainder', 'percentage', 'average', 'minimum', 'maximum', 'round', 'square-root', 'absolute', 'factorial'],
     text: ['uppercase', 'lowercase', 'titlecase', 'reverse', 'trim', 'word-count', 'character-count', 'line-count', 'deduplicate-lines', 'sort-lines', 'replace', 'slug', 'word-frequency'],
     'community-tools': ['would-you-rather', 'icebreaker', 'compliment', 'rps', 'team-split', 'random-number', 'daily-question', 'random-color', 'fortune-cookie'],
+    economy: ['balance', 'leaderboard', 'daily', 'weekly', 'monthly', 'work', 'deposit', 'withdraw', 'pay', 'inventory', 'shop', 'buy', 'sell', 'history', 'streak', 'admin-give'],
   })) {
     const command = byName.get(name);
     assert.ok(command, `/${name} is registered`);
