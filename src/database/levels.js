@@ -3,7 +3,7 @@ import { database } from './index.js';
 database.exec([
   'CREATE TABLE IF NOT EXISTS level_settings (',
   'guild_id TEXT PRIMARY KEY, xp_rate INTEGER NOT NULL DEFAULT 1 CHECK(xp_rate BETWEEN 1 AND 5),',
-  'cooldown_seconds INTEGER NOT NULL DEFAULT 60 CHECK(cooldown_seconds BETWEEN 30 AND 300), level_up_channel_id TEXT,',
+  'cooldown_seconds INTEGER NOT NULL DEFAULT 60 CHECK(cooldown_seconds BETWEEN 30 AND 300), level_up_channel_id TEXT',
   ');',
   'CREATE TABLE IF NOT EXISTS member_xp (',
   'guild_id TEXT NOT NULL, member_id TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0 CHECK(xp >= 0),',
@@ -24,7 +24,7 @@ const saveSettingsStmt = database.prepare([
 ].join('\n'));
 const addXpStmt = database.prepare([
   "INSERT INTO member_xp (guild_id, member_id, xp) VALUES (?, ?, ?)",
-  'ON CONFLICT(guild_id, member_id) DO UPDATE SET xp=member_xp.xp + excluded.xp, updated_at=strftime(\\'%Y-%m-%dT%H:%M:%fZ\\', \\'now\\')',
+  "ON CONFLICT(guild_id, member_id) DO UPDATE SET xp=member_xp.xp + excluded.xp, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
 ].join('\n'));
 const getProfileStmt = database.prepare('SELECT xp FROM member_xp WHERE guild_id = ? AND member_id = ?');
 const leaderboardStmt = database.prepare('SELECT member_id, xp FROM member_xp WHERE guild_id = ? ORDER BY xp DESC, member_id ASC LIMIT 10');
@@ -48,7 +48,7 @@ export const levelStore = Object.freeze({
     return this.getSettings(guildId);
   },
   addXp(guildId, memberId, amount) {
-    if (!Number.isInteger(amount) || amount < 1 || amount > 100) throw new RangeError('XP amount must be 1–100.');
+    if (!Number.isInteger(amount) || amount < 1 || amount > 125) throw new RangeError('XP amount must be 1–125.');
     addXpStmt.run(guildId, memberId, amount);
     return Number(getProfileStmt.get(guildId, memberId)?.xp ?? 0);
   },
