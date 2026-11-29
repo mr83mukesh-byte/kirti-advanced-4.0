@@ -1,6 +1,7 @@
 import { ChannelType, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { welcomeGoodbyeStore } from '../database/welcomeGoodbye.js';
 import { emitLog } from '../logging/service.js';
+import { inspectMemberJoin } from '../moderation/security.js';
 
 export const name = 'guildMemberAdd';
 
@@ -15,6 +16,7 @@ function renderTemplate(template, member) {
 
 export async function execute(client, member) {
   if (!member?.guild) return;
+  await inspectMemberJoin(member);
   await emitLog(member.guild, 'member_join', {
     title: 'Member joined',
     description: `${member.user?.tag ?? member.id} joined the server.`,
