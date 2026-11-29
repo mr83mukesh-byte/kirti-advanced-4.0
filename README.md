@@ -94,6 +94,7 @@ GitHub Actions runs the Node test suite and dashboard production build on pushes
 - Message logging records metadata only, not message content.
 - XP is awarded for non-command messages and is subject to a per-member cooldown.
 - Scheduled announcement times and birthday announcements use the bot host's UTC clock.
+- Anti-Nuke monitors selected destructive audit-log actions. Routine role and channel-permission edits are intentionally excluded to reduce false positives; it is not complete protection against every takeover technique. Detection windows are in memory and reset when the bot restarts. Keep Discord audit-log access, role hierarchy, backups, and staff review in place.
 - This branch has not been merged or deployed by these repository edits.
 
 
