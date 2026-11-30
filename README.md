@@ -1,6 +1,6 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 22.5+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 1,052 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
+KIRTI is a modular Discord bot built with Node.js 22.5+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 2,000 unique prefix command definitions (including 100 AutoMod profiles, 300 economy commands, and 1,546 AI assistant commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
@@ -61,18 +61,18 @@ npm run deploy:commands
 
 Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration. Do not register commands until the bot is configured and tested in a development server.
 
-## Single-container hosting (CoalByte)
+## Single-container hosting (Oracle Cloud Infrastructure)
 
 The repository includes a combined production start command for a single Node.js container:
 
 ```sh
 npm install
-npm run host:coalbyte
+npm run host:production
 ```
 
 This builds the React/Vite dashboard, starts the Discord bot, starts the Express dashboard API in the same Node process, and serves the built dashboard from the API origin. The server listens on the platform-provided `PORT` and `0.0.0.0`. The health-check endpoint is `/healthz`.
 
-Configure the CoalByte app to use Node.js 22 LTS and the start command `npm run host:coalbyte`. Set these private environment variables in the hosting panel:
+Configure the Oracle Cloud Infrastructure app to use Node.js 22 LTS and the start command `npm run host:coalbyte`. Set these private environment variables in the hosting panel:
 
 - `DISCORD_TOKEN`
 - `DISCORD_CLIENT_ID`
@@ -86,7 +86,7 @@ Configure the CoalByte app to use Node.js 22 LTS and the start command `npm run 
 
 Keep `KIRTI_DATA_DIR` on the provider's persistent disk (the default is `./data`). Never put Discord tokens, OAuth secrets, or AI keys in Vite/browser variables or commit them to Git.
 
-**Free-tier limitation:** CoalByte advertises Node.js 22, persistent NVMe storage, and a 3 GB RAM / 8 GB disk application container. However, its published renewal policy says free Discord-bot and generic app instances require renewal every 5 days. Therefore it is not uninterrupted free hosting without manual renewal. GitHub repository import is advertised; automatic redeployment on every push should be checked in the account panel.
+**Free-tier limitation:** Oracle Cloud Infrastructure advertises Node.js 22, persistent NVMe storage, and a 3 GB RAM / 8 GB disk application container. However, its published renewal policy says free Discord-bot and generic app instances require renewal every 5 days. Therefore it is not uninterrupted free hosting without manual renewal. GitHub repository import is advertised; automatic redeployment on every push should be checked in the account panel.
 
 ## Dashboard
 
@@ -132,11 +132,11 @@ GitHub Actions runs the Node test suite and dashboard production build on pushes
 - Slash actions including subcommands: **155+**
 - Total loaded top-level command definitions: **1,095**
 
-These are command definitions, not 1,087 separate feature engines. The 600 AI commands share one provider-backed handler.
+These are unique command definitions, not 2,000 separate feature engines. The 1,546 AI commands share one provider-backed handler.
 
-## AI Assistant (600 prefix commands)
+## AI Assistant (1,546 prefix commands)
 
-KIRTI includes 600 focused AI assistant commands across 30 areas, including study, maths, science, writing, coding, Discord, gaming, Roblox, Blox Fruits, productivity, research, and cybersecurity. Each area includes 20 task commands such as explain, summarize, simplify, draft, rewrite, quiz, plan, troubleshoot, and feedback.
+KIRTI includes 1,546 focused AI assistant commands across 30 areas, including study, maths, science, writing, coding, Discord, gaming, Roblox, Blox Fruits, productivity, research, and cybersecurity. Each area has distinct task commands such as study guides, lesson plans, practice tests, case studies, rubrics, risk assessments, source evaluation, and more. The general assistant area also includes writing and planning workflows.
 
 Examples:
 - `+ai-assistant-help` — setup and usage.
