@@ -1,6 +1,6 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 22.5+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 2,000 unique prefix command definitions (including 100 AutoMod profiles, 300 economy commands, and 1,546 AI assistant commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
+KIRTI is a modular Discord bot built with Node.js 22.5+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 2,000 unique prefix command definitions (including 100 AutoMod profiles, 300 economy commands, and 1,546 AI assistant commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging,.
 
 ## Requirements
 
@@ -16,7 +16,7 @@ npm install
 cp .env.example .env
 ```
 
-Configure `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`. Dashboard use also requires `DISCORD_CLIENT_SECRET`, `DASHBOARD_REDIRECT_URI`, `DASHBOARD_TOKEN_ENCRYPTION_KEY` (64 hexadecimal characters), and the correct `DASHBOARD_ORIGIN` for the public dashboard origin. Keep secrets in the server environment; never commit `.env`.
+Configure `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`. Keep secrets in the hosting provider's private environment variables; never commit `.env`.
 
 ## Run
 
@@ -63,54 +63,33 @@ Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, th
 
 ## Single-server hosting (Oracle Cloud Infrastructure)
 
-The combined production command builds the React/Vite dashboard and runs the Discord bot and Express API together:
+Install dependencies and start the Discord bot:
 
 ```sh
 npm install
-npm run host:production
+npm start
 ```
 
-For Oracle Cloud Infrastructure Always Free, use an Ubuntu ARM64 VM with Node.js 22 LTS. Clone the `migration/node-sqlite` branch, install dependencies, and run the command above. Configure the VM firewall and a reverse proxy/TLS certificate before exposing the dashboard publicly. This is a Linux VM, not a one-click app platform; GitHub auto-deployment requires a separate CI/CD setup.
+For a persistent host, use a Node.js 22 environment that supports long-running processes and persistent storage. Configure the start command as `npm start` and keep the `data/` directory on persistent storage. GitHub auto-deployment depends on the host provider.
 
 Set these private environment variables on the VM:
 
 - `DISCORD_TOKEN`
 - `DISCORD_CLIENT_ID`
-- `DISCORD_CLIENT_SECRET`
 - `KIRTI_OWNER_ID`
-- `DASHBOARD_REDIRECT_URI=https://YOUR_PUBLIC_HOST/api/v1/auth/callback`
-- `DASHBOARD_ORIGIN=https://YOUR_PUBLIC_HOST` (origin only; no path or trailing slash)
-- `DASHBOARD_FRONTEND_URL=/`
-- `DASHBOARD_TOKEN_ENCRYPTION_KEY` (64 hexadecimal characters)
 - `NODE_ENV=production`
-- `PORT=3001` (or the port configured in your reverse proxy)
 
 Keep `KIRTI_DATA_DIR` on the VM's persistent boot/block volume (the default is `./data`). Never put Discord tokens, OAuth secrets, or AI keys in browser variables or commit them to Git.
 
 **Always Free resources:** Oracle documents up to 2 OCPUs, 12 GB RAM, and 200 GB combined block-volume storage for eligible Always Free accounts. Capacity is not guaranteed in every region; Oracle may reclaim instances that meet its published idle-instance criteria. Account verification and signup requirements should be checked before choosing this host. Sources: Oracle's [Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
 
-## Dashboard
-
-The React + Vite frontend is in `dashboard/`; the Express API is in `dashboard/server/index.js`.
-
-```sh
-cd dashboard
-npm install
-npm run dev
-```
-
-Run the API separately from the repository root with `npm run dashboard:api`. Put the API behind a same-origin reverse proxy and set `DASHBOARD_ORIGIN` to the exact browser origin. The backend uses OAuth2 authorization-code flow with PKCE, HttpOnly session cookies, encrypted stored OAuth tokens, server-side guild permission checks, and origin validation for state-changing API routes.
-
 ## Tests and release checks
 
 ```sh
 npm test
-cd dashboard
-npm install
-npm run build
 ```
 
-GitHub Actions runs the Node test suite and dashboard production build on pushes and pull requests. A successful file update is not a substitute for passing CI or a live test-server check.
+GitHub Actions runs the Node test suite on pushes and pull requests. A successful file update is not a substitute for passing CI or a live test-server check.
 
 ## Operational notes
 

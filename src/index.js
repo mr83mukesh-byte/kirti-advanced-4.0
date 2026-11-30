@@ -59,10 +59,6 @@ try {
   const prefixCommandCount = await loadPrefixCommands(client);
   const eventCount = await loadEvents(client);
   console.info(`[KIRTI] Loaded ${commandCount} slash command(s), ${prefixCommandCount} prefix command(s), and ${eventCount} event(s).`);
-  if (process.env.KIRTI_WITH_DASHBOARD === 'true') {
-    await import('../dashboard/server/index.js');
-    console.info('[KIRTI] Dashboard API and production frontend enabled.');
-  }
   await client.login(token);
 } catch (error) {
   runtimeStore.setStatus('disconnected');
