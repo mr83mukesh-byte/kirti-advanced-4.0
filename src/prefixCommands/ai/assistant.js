@@ -1,8 +1,15 @@
 import { requestAiAssistant } from '../../features/aiAssistant.js';
 
 const DOMAINS = ["assistant","study","mathematics","science","biology","physics","chemistry","history","geography","english","hindi","sanskrit","writing","grammar","coding","web-development","discord","gaming","roblox","blox-fruits","productivity","planning","research","creativity","communication","career","business","marketing","design","cybersecurity"];
-const TASKS = ["explain","summarize","simplify","brainstorm","outline","draft","rewrite","proofread","translate","compare","quiz","flashcards","checklist","plan","troubleshoot","examples","pros-cons","faq","feedback","ideas"];
-const ASSISTANT_TASKS = ['help', 'status', ...TASKS.slice(0, 18)];
+const TASKS = ["explain","summarize","simplify","brainstorm","outline","draft","rewrite","proofread","translate","compare","quiz","flashcards","checklist","plan","troubleshoot","examples","pros-cons","faq","feedback","ideas",
+  "study-guide","learning-objectives","lesson-plan","practice-test","answer-key","concept-map","mnemonic","memory-technique",
+  "worked-example","common-mistakes","misconception-check","real-world-application","case-study","scenario-analysis","decision-tree","rubric",
+  "grading-criteria","worksheet","project-brief","presentation-outline","discussion-questions","debate-arguments","interview-questions","glossary",
+  "timeline","comparison-matrix","risk-assessment","implementation-plan","quality-check","accessibility-review","revision-plan","source-evaluation"];
+const ASSISTANT_EXTRA_TASKS = ["prompt-builder","email-draft","meeting-agenda","meeting-minutes","goal-breakdown","weekly-schedule",
+  "daily-plan","brain-dump-organizer","decision-memo","checklist-builder","template-builder","sop-draft","faq-builder","survey-builder",
+  "feedback-form","job-description","resume-bullet","cover-letter-outline"];
+const ASSISTANT_TASKS = ['help', 'status', ...TASKS.slice(0, 18), ...ASSISTANT_EXTRA_TASKS];
 const cooldowns = new Map();
 const COOLDOWN_MS = 8_000;
 
@@ -14,7 +21,7 @@ function describe(domain, task) {
 
 async function executeTask(message, domain, task, args) {
   if (task === 'help') {
-    return message.reply('KIRTI AI Assistant: 600 focused prefix commands. Use +ai-<domain>-<task> <your text>. Example: +ai-study-explain photosynthesis. Set AI_API_KEY, AI_API_URL (optional), and AI_MODEL in .env. Requests are sent to your configured AI provider; KIRTI does not store prompts or responses.');
+    return message.reply('KIRTI AI Assistant: 1,546 focused prefix commands across 30 areas. Use +ai-<domain>-<task> <your text>. Example: +ai-study-explain photosynthesis. Set AI_API_KEY, AI_API_URL (optional), and AI_MODEL in .env. Requests are sent to your configured AI provider; KIRTI does not store prompts or responses.');
   }
   if (task === 'status') {
     const configured = Boolean(process.env.AI_API_KEY && process.env.AI_MODEL);
@@ -60,7 +67,7 @@ export const commands = DOMAINS.flatMap((domain) => (domain === 'assistant' ? AS
 })));
 
 export const name = 'ai-assistant-catalog';
-export const description = 'Catalog module exporting 600 AI assistant prefix commands.';
+export const description = 'Catalog module exporting 1,546 AI assistant prefix commands.';
 export const category = 'AI Assistant';
 export async function execute(message) {
   await message.reply('Use +ai-assistant-help to see AI assistant setup and usage.');
