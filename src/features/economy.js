@@ -153,7 +153,7 @@ export function createEconomyStore(database) {
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw new RangeError('Quantity must be from 1 to 100.');
       validAmount(unitPrice, 'unit price');
       const total = validAmount(unitPrice * quantity, 'purchase total');
-      database.transaction(() => {
+      runInTransaction(database, () => {
         mutate(guildId, userId, 'buy', -total, itemKey, row => ({
           ...row, wallet: validBalance(row.wallet - total, 'wallet'),
           total_spent: validBalance(row.total_spent + total, 'total spent'),
@@ -166,7 +166,7 @@ export function createEconomyStore(database) {
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw new RangeError('Quantity must be from 1 to 100.');
       validAmount(unitPrice, 'unit price');
       const total = validAmount(unitPrice * quantity, 'sale total');
-      database.transaction(() => {
+      runInTransaction(database, () => {
         changeItem(guildId, userId, itemKey, -quantity);
         mutate(guildId, userId, 'sell', total, itemKey, row => ({
           ...row, wallet: validBalance(row.wallet + total, 'wallet'),
@@ -178,7 +178,7 @@ export function createEconomyStore(database) {
     claim(guildId, userId, action, amount, waitMs, streak = false) {
       validAmount(amount);
       if (!Number.isSafeInteger(waitMs) || waitMs < 1) throw new RangeError('Invalid cooldown.');
-      return database.transaction(() => {
+      return runInTransaction(database, () => {
         const now = Date.now();
         const last = getCd.get(guildId, userId, action)?.last_used_at || 0;
         if (now - last < waitMs) return { ok: false, left: waitMs - (now - last) };
@@ -191,13 +191,13 @@ export function createEconomyStore(database) {
         }));
         setCd.run(guildId, userId, action, now);
         return { ok: true, streak: nextStreak };
-      })();
+      });
     },
     activity(guildId, userId, action, amount, waitMs, cooldownKey = action) {
       validAmount(amount);
       if (!Number.isSafeInteger(waitMs) || waitMs < 1) throw new RangeError('Invalid cooldown.');
       if (typeof cooldownKey !== 'string' || !cooldownKey.trim() || cooldownKey.length > 64) throw new TypeError('Invalid activity cooldown key.');
-      return database.transaction(() => {
+      return runInTransaction(database, () => {
         const now = Date.now();
         const last = getCd.get(guildId, userId, cooldownKey)?.last_used_at || 0;
         if (now - last < waitMs) return { ok: false, left: waitMs - (now - last) };
@@ -207,7 +207,7 @@ export function createEconomyStore(database) {
         }));
         setCd.run(guildId, userId, cooldownKey, now);
         return { ok: true, amount };
-      })();
+      });
     },
     cooldown(guildId, userId, action) { return getCd.get(guildId, userId, action)?.last_used_at || 0; },
     items(guildId, userId) { account(guildId, userId); return getItems.all(guildId, userId); },
