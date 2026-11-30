@@ -4,7 +4,7 @@ KIRTI is a modular Discord bot built with Node.js 22.5+, discord.js v14, and SQL
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22.5 or newer
 - A Discord application and bot
 - Enable the Gateway intents actually used by the deployment: Server Members, Message Content, and Message Reactions (Message Content and Server Members are privileged intents)
 - A private bot token and OAuth2 client credentials
