@@ -129,6 +129,8 @@ export async function execute(interaction) {
       return interaction.reply({ ephemeral: true, content: (add ? 'Added ' : 'Removed ') + role + ' ' + (add ? 'to ' : 'from ') + target.user.tag + '.' });
     }
   } catch (error) {
-    return interaction.reply({ ephemeral: true, content: error.message || 'Server management action failed.' });
+    const response = { ephemeral: true, content: error.message || 'Server management action failed.' };
+    if (interaction.deferred || interaction.replied) return interaction.followUp(response);
+    return interaction.reply(response);
   }
 }
