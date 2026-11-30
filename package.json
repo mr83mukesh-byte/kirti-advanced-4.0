@@ -4,7 +4,9 @@
   "description": "KIRTI — modular Discord bot foundation",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20.0.0" },
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "start": "node src/index.js",
     "deploy:commands": "node src/deploy-commands.js",
@@ -12,7 +14,6 @@
     "dashboard:api": "node dashboard/server/index.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.10.0",
     "discord.js": "^14.19.3",
     "dotenv": "^16.4.7",
     "express": "^5.1.0"
