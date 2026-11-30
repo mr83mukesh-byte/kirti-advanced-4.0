@@ -30,7 +30,10 @@ function attachCollector(sentMessage, ownerId, embeds, startingPage) {
     if (button.customId === BUTTON_PREFIX + 'previous') page = Math.max(0, page - 1);
     else if (button.customId === BUTTON_PREFIX + 'next') page = Math.min(embeds.length - 1, page + 1);
     else return;
-    await button.update({ embeds: [pageEmbed(embeds[page], page, embeds.length)], components: [controls(page, embeds.length)] });
+    await button.update({ embeds: [pageEmbed(embeds[page], page, embeds.length)], components: [controls(page, embeds.length)] }).catch((error) => {
+      console.error('[KIRTI] Pagination button update failed:', error);
+      collector.stop('update-failed');
+    });
   });
   collector.on('end', () => { sentMessage.edit({ components: [controls(page, embeds.length, true)] }).catch(() => {}); });
 }
@@ -53,7 +56,7 @@ export function createTextPages(title, lines, options = {}) {
     length += line.length + 1;
   }
   if (current.length) groups.push(current);
-  return groups.map((group) => new EmbedBuilder().setColor(color).setTitle(title).setDescription(group.join('\\n')));
+  return groups.map((group) => new EmbedBuilder().setColor(color).setTitle(String(title).slice(0, 256)).setDescription(group.join('\\n')));
 }
 
 export async function sendPaginatedMessage(message, embeds, options = {}) {
