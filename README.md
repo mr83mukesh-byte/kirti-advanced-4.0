@@ -61,18 +61,18 @@ npm run deploy:commands
 
 Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration. Do not register commands until the bot is configured and tested in a development server.
 
-## Single-container hosting (Oracle Cloud Infrastructure)
+## Single-server hosting (Oracle Cloud Infrastructure)
 
-The repository includes a combined production start command for a single Node.js container:
+The combined production command builds the React/Vite dashboard and runs the Discord bot and Express API together:
 
 ```sh
 npm install
 npm run host:production
 ```
 
-This builds the React/Vite dashboard, starts the Discord bot, starts the Express dashboard API in the same Node process, and serves the built dashboard from the API origin. The server listens on the platform-provided `PORT` and `0.0.0.0`. The health-check endpoint is `/healthz`.
+For Oracle Cloud Infrastructure Always Free, use an Ubuntu ARM64 VM with Node.js 22 LTS. Clone the `migration/node-sqlite` branch, install dependencies, and run the command above. Configure the VM firewall and a reverse proxy/TLS certificate before exposing the dashboard publicly. This is a Linux VM, not a one-click app platform; GitHub auto-deployment requires a separate CI/CD setup.
 
-Configure the Oracle Cloud Infrastructure app to use Node.js 22 LTS and the start command `npm run host:coalbyte`. Set these private environment variables in the hosting panel:
+Set these private environment variables on the VM:
 
 - `DISCORD_TOKEN`
 - `DISCORD_CLIENT_ID`
@@ -83,10 +83,11 @@ Configure the Oracle Cloud Infrastructure app to use Node.js 22 LTS and the star
 - `DASHBOARD_FRONTEND_URL=/`
 - `DASHBOARD_TOKEN_ENCRYPTION_KEY` (64 hexadecimal characters)
 - `NODE_ENV=production`
+- `PORT=3001` (or the port configured in your reverse proxy)
 
-Keep `KIRTI_DATA_DIR` on the provider's persistent disk (the default is `./data`). Never put Discord tokens, OAuth secrets, or AI keys in Vite/browser variables or commit them to Git.
+Keep `KIRTI_DATA_DIR` on the VM's persistent boot/block volume (the default is `./data`). Never put Discord tokens, OAuth secrets, or AI keys in browser variables or commit them to Git.
 
-**Free-tier limitation:** Oracle Cloud Infrastructure advertises Node.js 22, persistent NVMe storage, and a 3 GB RAM / 8 GB disk application container. However, its published renewal policy says free Discord-bot and generic app instances require renewal every 5 days. Therefore it is not uninterrupted free hosting without manual renewal. GitHub repository import is advertised; automatic redeployment on every push should be checked in the account panel.
+**Always Free resources:** Oracle documents up to 2 OCPUs, 12 GB RAM, and 200 GB combined block-volume storage for eligible Always Free accounts. Capacity is not guaranteed in every region; Oracle may reclaim instances that meet its published idle-instance criteria. Account verification and signup requirements should be checked before choosing this host. Sources: Oracle's [Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
 
 ## Dashboard
 
@@ -127,12 +128,12 @@ GitHub Actions runs the Node test suite and dashboard production build on pushes
 
 ## Command totals
 
-- Prefix command definitions: **1,052**
+- Prefix command definitions: **2,000**
 - Top-level slash command definitions: **43**
 - Slash actions including subcommands: **155+**
-- Total loaded top-level command definitions: **1,095**
+- Total loaded top-level command definitions: **2,043**
 
-These are unique command definitions, not 2,000 separate feature engines. The 1,546 AI commands share one provider-backed handler.
+These are 2,000 distinct prefix command names with unique task descriptions and no duplicate aliases counted. They are not 2,000 separate feature engines: the 1,546 AI tasks share one provider-backed handler.
 
 ## AI Assistant (1,546 prefix commands)
 
@@ -149,4 +150,4 @@ Examples:
 
 Set `AI_API_KEY` and `AI_MODEL` in the bot's private environment. Optionally set `AI_API_URL` to an OpenAI-compatible API base URL (default: `https://api.openai.com/v1`). Restart KIRTI after changing environment variables. Never commit real API keys.
 
-The commands call the configured provider; they are not 600 separate AI models. Prompts and responses are not stored by KIRTI. The configured provider processes the submitted prompt, so users should not send passwords, tokens, or sensitive personal information. Requests are limited to 1,600 input characters, 800 output tokens, and one request per user every 8 seconds. These commands are prefix commands, not 600 Discord slash commands.
+The commands call the configured provider; they are not 1,546 separate AI models. AI requests require a configured provider and may incur provider charges. Prompts and responses are not stored by KIRTI. The configured provider processes the submitted prompt, so users should not send passwords, tokens, or sensitive personal information. Requests are limited to 1,600 input characters, 800 output tokens, and one request per user every 8 seconds. These commands are prefix commands, not 1,546 Discord slash commands.
