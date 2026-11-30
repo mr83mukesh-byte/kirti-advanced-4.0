@@ -1,4 +1,5 @@
 import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { createTextPages, sendPaginatedInteraction } from '../../utils/pagination.js';
 
 export const category = 'Information';
 
@@ -62,7 +63,8 @@ export async function execute(interaction) {
       if (action === 'permissions') {
         const permissions = interaction.channel?.permissionsFor(member);
         const names = permissions?.toArray().map((name) => name.replaceAll('_', ' ').toLowerCase()) ?? [];
-        return interaction.reply({ ephemeral: true, content: '**Permissions for ' + user.tag + '**\n' + clip(names.length ? names.join(', ') : 'No permissions could be read.', 1800) });
+        if (!names.length) return interaction.reply({ ephemeral: true, content: 'No permissions could be read.' });
+        return sendPaginatedInteraction(interaction, createTextPages('Permissions for ' + user.tag, names.map((name) => '• ' + name), { pageSize: 15 }), { ephemeral: true });
       }
       const embed = new EmbedBuilder().setColor(member.displayColor || 0x5865f2)
         .setTitle(member.user.tag).setThumbnail(user.displayAvatarURL({ size: 256 }))
@@ -105,32 +107,34 @@ export async function execute(interaction) {
     }
 
     if (action === 'roles') {
-      const roles = guild.roles.cache.sort((a, b) => b.position - a.position).filter((role) => role.id !== guild.id).first(35);
-      return interaction.reply({ ephemeral: true, content: '**Server roles**\n' + clip(listOrNone(roles.map((role) => role.toString() + ' — ' + role.members.size + ' members')), 1900) });
+      const roles = guild.roles.cache.sort((a, b) => b.position - a.position).filter((role) => role.id !== guild.id);
+      const lines = roles.map((role) => role.toString() + ' — ' + role.members.size + ' members');
+      if (!lines.length) return interaction.reply({ ephemeral: true, content: 'No server roles found.' });
+      return sendPaginatedInteraction(interaction, createTextPages('Server roles', lines, { pageSize: 12 }), { ephemeral: true });
     }
 
     if (action === 'channels') {
-      const channels = guild.channels.cache.sort((a, b) => (a.rawPosition ?? 0) - (b.rawPosition ?? 0)).first(45);
+      const channels = guild.channels.cache.sort((a, b) => (a.rawPosition ?? 0) - (b.rawPosition ?? 0));
       const lines = channels.map((channel) => (channel.isVoiceBased() ? '🔊 ' : channel.isTextBased() ? '# ' : '▰ ') + (channel.name ?? 'unnamed'));
-      return interaction.reply({ ephemeral: true, content: '**Server channels**\n' + clip(listOrNone(lines), 1900) });
+      return sendPaginatedInteraction(interaction, createTextPages('Server channels', lines, { pageSize: 15 }), { ephemeral: true });
     }
 
     if (action === 'emojis') {
-      const emojis = guild.emojis.cache.first(50).map((emoji) => emoji.toString() + ' — ' + emoji.name);
-      return interaction.reply({ ephemeral: true, content: '**Custom emojis**\n' + clip(listOrNone(emojis), 1900) });
+      const emojis = guild.emojis.cache.map((emoji) => emoji.toString() + ' — ' + emoji.name);
+      return sendPaginatedInteraction(interaction, createTextPages('Custom emojis', emojis, { pageSize: 15 }), { ephemeral: true });
     }
 
     if (action === 'bots') {
       const members = await guild.members.fetch();
-      const bots = members.filter((member) => member.user.bot).first(40).map((member) => member.user.tag);
-      return interaction.reply({ ephemeral: true, content: '**Bots (' + members.filter((member) => member.user.bot).size + ')**\n' + clip(listOrNone(bots), 1900) });
+      const bots = members.filter((member) => member.user.bot).map((member) => member.user.tag);
+      return sendPaginatedInteraction(interaction, createTextPages('Bots (' + bots.length + ')', bots, { pageSize: 15 }), { ephemeral: true });
     }
 
     if (action === 'boosters') {
       const members = await guild.members.fetch();
-      const boosters = members.filter((member) => member.premiumSince).sort((a, b) => a.premiumSince - b.premiumSince).first(40);
+      const boosters = members.filter((member) => member.premiumSince).sort((a, b) => a.premiumSince - b.premiumSince);
       const lines = boosters.map((member) => member.user.tag + ' — since ' + date(member.premiumSince));
-      return interaction.reply({ ephemeral: true, content: '**Server boosters (' + guild.premiumSubscriptionCount + ')**\n' + clip(listOrNone(lines), 1900) });
+      return sendPaginatedInteraction(interaction, createTextPages('Server boosters (' + lines.length + ')', lines, { pageSize: 10 }), { ephemeral: true });
     }
   } catch (error) {
     const message = error?.message || 'Could not retrieve that information.';
