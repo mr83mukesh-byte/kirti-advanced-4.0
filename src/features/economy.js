@@ -1,3 +1,15 @@
+function runInTransaction(database, callback) {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const result = callback();
+    database.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try { database.exec('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
+
 function validAmount(value, label = 'amount') {
   if (!Number.isSafeInteger(value) || value < 1 || value > 1_000_000) {
     throw new RangeError(`Invalid ${label}; expected a whole number from 1 to 1,000,000.`);
@@ -68,7 +80,7 @@ export function createEconomyStore(database) {
     return get.get(guildId, userId);
   };
 
-  const mutate = database.transaction((guildId, userId, action, amount, note, update) => {
+  const mutate = (guildId, userId, action, amount, note, update) => {
     const current = account(guildId, userId);
     const next = update(current);
     for (const key of ['wallet', 'bank', 'total_earned', 'total_spent', 'daily_streak', 'last_daily_at']) {
@@ -80,7 +92,7 @@ export function createEconomyStore(database) {
       next.daily_streak, next.last_daily_at, guildId, userId);
     log.run(guildId, userId, action, amount, String(note ?? '').slice(0, 200));
     return next;
-  });
+  };
 
   const changeItem = (guildId, userId, itemKey, delta) => {
     account(guildId, userId);
@@ -112,7 +124,7 @@ export function createEconomyStore(database) {
     transfer(guildId, fromUserId, toUserId, amount) {
       validAmount(amount);
       if (!toUserId || fromUserId === toUserId) throw new RangeError('Choose another member for the transfer.');
-      database.transaction(() => {
+      runInTransaction(database, () => {
         mutate(guildId, fromUserId, 'transfer-out', -amount, 'To ' + toUserId, row => ({
           ...row, wallet: validBalance(row.wallet - amount, 'wallet'),
           total_spent: validBalance(row.total_spent + amount, 'total spent'),
@@ -121,7 +133,7 @@ export function createEconomyStore(database) {
           ...row, wallet: validBalance(row.wallet + amount, 'wallet'),
           total_earned: validBalance(row.total_earned + amount, 'total earned'),
         }));
-      })();
+      });
     },
     deposit(guildId, userId, amount) {
       validAmount(amount);
@@ -147,7 +159,7 @@ export function createEconomyStore(database) {
           total_spent: validBalance(row.total_spent + total, 'total spent'),
         }));
         changeItem(guildId, userId, itemKey, quantity);
-      })();
+      });
       return total;
     },
     sell(guildId, userId, itemKey, quantity, unitPrice) {
@@ -160,7 +172,7 @@ export function createEconomyStore(database) {
           ...row, wallet: validBalance(row.wallet + total, 'wallet'),
           total_earned: validBalance(row.total_earned + total, 'total earned'),
         }));
-      })();
+      });
       return total;
     },
     claim(guildId, userId, action, amount, waitMs, streak = false) {
