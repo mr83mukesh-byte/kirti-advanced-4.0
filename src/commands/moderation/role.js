@@ -1,5 +1,6 @@
 import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { executeRoleAction, resolveActorMember } from '../../roles/management.js';
+import { createTextPages, sendPaginatedInteraction } from '../../utils/pagination.js';
 
 export const category = 'Moderation';
 export const userPermissions = [PermissionFlagsBits.ManageRoles];
@@ -49,6 +50,7 @@ export async function execute(interaction) {
       }
     }
     const result = await executeRoleAction(action, { guild: interaction.guild, actor, botMember: interaction.guild.members.me }, input);
+    if (Array.isArray(result)) return sendPaginatedInteraction(interaction, createTextPages('Server roles', result, { pageSize: 10 }), { ephemeral: true });
     const response = { content: result, ephemeral: true, allowedMentions: { parse: [] } };
     if (interaction.deferred || interaction.replied) return interaction.followUp(response);
     return interaction.reply(response);
