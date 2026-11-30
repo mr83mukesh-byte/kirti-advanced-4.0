@@ -1,11 +1,11 @@
-import { EmbedBuilder } from 'discord.js';
+import { createTextPages, sendPaginatedMessage } from '../../utils/pagination.js';
 export const name = 'permissions';
 export const description = 'Show a member’s effective server permissions.';
 export const category = 'Member';
 export async function execute(message) {
   const member = message.mentions.members.first() ?? message.member;
   const permissions = member.permissions.toArray();
-  const value = permissions.length ? permissions.map(item => '`' + item + '`').join(', ') : 'No permissions.';
-  await message.reply({ embeds: [new EmbedBuilder().setColor(0x5865f2).setTitle(`Permissions: ${member.user.username}`)
-    .setDescription(value.slice(0, 4000))] });
+  if (!permissions.length) return message.reply('No permissions.');
+  const lines = permissions.map((item) => '`' + item + '`');
+  await sendPaginatedMessage(message, createTextPages('Permissions: ' + member.user.username, lines, { pageSize: 15 }));
 }
