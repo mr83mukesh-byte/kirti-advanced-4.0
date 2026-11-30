@@ -1,9 +1,10 @@
 import 'dotenv/config';
 import express from 'express';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, createCipheriv, createDecipheriv, timingSafeEqual } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loggingStore, LOG_EVENT_TYPES } from '../../src/database/logging.js';
 import { welcomeGoodbyeStore } from '../../src/database/welcomeGoodbye.js';
 import { runtimeStore } from '../../src/database/runtime.js';
@@ -24,9 +25,8 @@ if (process.env.DASHBOARD_ORIGIN && new URL(process.env.DASHBOARD_ORIGIN).origin
 
 const dataDir = path.resolve(process.env.KIRTI_DATA_DIR || 'data');
 mkdirSync(dataDir, { recursive: true });
-const db = new Database(path.join(dataDir, 'kirti.sqlite3'));
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const db = new DatabaseSync(path.join(dataDir, 'kirti.sqlite3'));
+db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 db.exec(`
   CREATE TABLE IF NOT EXISTS dashboard_sessions (
     session_hash TEXT PRIMARY KEY,
@@ -47,10 +47,22 @@ db.exec(`
   );
 `);
 
+function runInTransaction(database, callback) {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const result = callback();
+    database.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try { database.exec('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
+
 const insertState = db.prepare('INSERT INTO dashboard_oauth_states (state_hash, code_verifier, expires_at) VALUES (?, ?, ?)');
 const takeState = db.prepare('SELECT code_verifier, expires_at FROM dashboard_oauth_states WHERE state_hash = ?');
 const deleteState = db.prepare('DELETE FROM dashboard_oauth_states WHERE state_hash = ?');
-const consumeState = db.transaction((stateHash) => {
+const consumeState = (stateHash) => runInTransaction(db, () => {
   const stored = takeState.get(stateHash);
   deleteState.run(stateHash);
   return stored;
@@ -61,7 +73,7 @@ const insertSession = db.prepare(`INSERT INTO dashboard_sessions
 const findSession = db.prepare('SELECT * FROM dashboard_sessions WHERE session_hash = ? AND expires_at > ?');
 const updateTokens = db.prepare('UPDATE dashboard_sessions SET access_token = ?, refresh_token = ?, token_expires_at = ? WHERE session_hash = ?');
 const deleteSession = db.prepare('DELETE FROM dashboard_sessions WHERE session_hash = ?');
-const cleanupExpired = db.transaction((now) => {
+const cleanupExpired = (now) => runInTransaction(db, () => {
   db.prepare('DELETE FROM dashboard_oauth_states WHERE expires_at <= ?').run(now);
   db.prepare('DELETE FROM dashboard_sessions WHERE expires_at <= ?').run(now);
 });
@@ -159,6 +171,7 @@ async function getCurrentUserGuilds(session, sessionHash) {
 
 const app = express();
 app.disable('x-powered-by');
+app.get('/healthz', (_req, res) => res.status(200).json({ status: 'ok', service: 'kirti' }));
 app.use(express.json({ limit: '32kb' }));
 
 // Require same-origin requests for every state-changing API route.
@@ -641,10 +654,22 @@ app.post('/api/v1/logout', requireSession, (req, res) => {
 });
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API endpoint not found.' }));
+
+const frontendDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
+const frontendIndex = path.join(frontendDirectory, 'index.html');
+if (existsSync(frontendIndex)) {
+  app.use(express.static(frontendDirectory, { index: false }));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api/') || !req.accepts('html')) return next();
+    res.sendFile(frontendIndex, (error) => { if (error) next(error); });
+  });
+}
 app.use((error, _req, res, _next) => {
   console.error('[KIRTI Dashboard] Request failed:', error.message);
   res.status(500).json({ error: 'Internal dashboard error.' });
 });
 
-const port = Number(process.env.DASHBOARD_PORT || 3001);
-app.listen(port, '127.0.0.1', () => console.info(`[KIRTI Dashboard] API listening on 127.0.0.1:${port}`));
+const port = Number(process.env.PORT || process.env.DASHBOARD_PORT || 3001);
+const host = process.env.HOST || '0.0.0.0';
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535.');
+app.listen(port, host, () => console.info(`[KIRTI Dashboard] API and frontend listening on ${host}:${port}`));

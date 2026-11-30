@@ -1,3 +1,15 @@
+function runInTransaction(database, callback) {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const result = callback();
+    database.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try { database.exec('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
+
 function validAmount(value, label = 'amount') {
   if (!Number.isSafeInteger(value) || value < 1 || value > 1_000_000) {
     throw new RangeError(`Invalid ${label}; expected a whole number from 1 to 1,000,000.`);
@@ -68,7 +80,7 @@ export function createEconomyStore(database) {
     return get.get(guildId, userId);
   };
 
-  const mutate = database.transaction((guildId, userId, action, amount, note, update) => {
+  const mutate = (guildId, userId, action, amount, note, update) => {
     const current = account(guildId, userId);
     const next = update(current);
     for (const key of ['wallet', 'bank', 'total_earned', 'total_spent', 'daily_streak', 'last_daily_at']) {
@@ -80,7 +92,7 @@ export function createEconomyStore(database) {
       next.daily_streak, next.last_daily_at, guildId, userId);
     log.run(guildId, userId, action, amount, String(note ?? '').slice(0, 200));
     return next;
-  });
+  };
 
   const changeItem = (guildId, userId, itemKey, delta) => {
     account(guildId, userId);
@@ -112,7 +124,7 @@ export function createEconomyStore(database) {
     transfer(guildId, fromUserId, toUserId, amount) {
       validAmount(amount);
       if (!toUserId || fromUserId === toUserId) throw new RangeError('Choose another member for the transfer.');
-      database.transaction(() => {
+      runInTransaction(database, () => {
         mutate(guildId, fromUserId, 'transfer-out', -amount, 'To ' + toUserId, row => ({
           ...row, wallet: validBalance(row.wallet - amount, 'wallet'),
           total_spent: validBalance(row.total_spent + amount, 'total spent'),
@@ -121,7 +133,7 @@ export function createEconomyStore(database) {
           ...row, wallet: validBalance(row.wallet + amount, 'wallet'),
           total_earned: validBalance(row.total_earned + amount, 'total earned'),
         }));
-      })();
+      });
     },
     deposit(guildId, userId, amount) {
       validAmount(amount);
@@ -141,32 +153,32 @@ export function createEconomyStore(database) {
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw new RangeError('Quantity must be from 1 to 100.');
       validAmount(unitPrice, 'unit price');
       const total = validAmount(unitPrice * quantity, 'purchase total');
-      database.transaction(() => {
+      runInTransaction(database, () => {
         mutate(guildId, userId, 'buy', -total, itemKey, row => ({
           ...row, wallet: validBalance(row.wallet - total, 'wallet'),
           total_spent: validBalance(row.total_spent + total, 'total spent'),
         }));
         changeItem(guildId, userId, itemKey, quantity);
-      })();
+      });
       return total;
     },
     sell(guildId, userId, itemKey, quantity, unitPrice) {
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) throw new RangeError('Quantity must be from 1 to 100.');
       validAmount(unitPrice, 'unit price');
       const total = validAmount(unitPrice * quantity, 'sale total');
-      database.transaction(() => {
+      runInTransaction(database, () => {
         changeItem(guildId, userId, itemKey, -quantity);
         mutate(guildId, userId, 'sell', total, itemKey, row => ({
           ...row, wallet: validBalance(row.wallet + total, 'wallet'),
           total_earned: validBalance(row.total_earned + total, 'total earned'),
         }));
-      })();
+      });
       return total;
     },
     claim(guildId, userId, action, amount, waitMs, streak = false) {
       validAmount(amount);
       if (!Number.isSafeInteger(waitMs) || waitMs < 1) throw new RangeError('Invalid cooldown.');
-      return database.transaction(() => {
+      return runInTransaction(database, () => {
         const now = Date.now();
         const last = getCd.get(guildId, userId, action)?.last_used_at || 0;
         if (now - last < waitMs) return { ok: false, left: waitMs - (now - last) };
@@ -179,13 +191,13 @@ export function createEconomyStore(database) {
         }));
         setCd.run(guildId, userId, action, now);
         return { ok: true, streak: nextStreak };
-      })();
+      });
     },
     activity(guildId, userId, action, amount, waitMs, cooldownKey = action) {
       validAmount(amount);
       if (!Number.isSafeInteger(waitMs) || waitMs < 1) throw new RangeError('Invalid cooldown.');
       if (typeof cooldownKey !== 'string' || !cooldownKey.trim() || cooldownKey.length > 64) throw new TypeError('Invalid activity cooldown key.');
-      return database.transaction(() => {
+      return runInTransaction(database, () => {
         const now = Date.now();
         const last = getCd.get(guildId, userId, cooldownKey)?.last_used_at || 0;
         if (now - last < waitMs) return { ok: false, left: waitMs - (now - last) };
@@ -195,7 +207,7 @@ export function createEconomyStore(database) {
         }));
         setCd.run(guildId, userId, cooldownKey, now);
         return { ok: true, amount };
-      })();
+      });
     },
     cooldown(guildId, userId, action) { return getCd.get(guildId, userId, action)?.last_used_at || 0; },
     items(guildId, userId) { account(guildId, userId); return getItems.all(guildId, userId); },

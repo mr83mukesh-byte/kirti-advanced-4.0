@@ -14,7 +14,7 @@ const EXPECTED_COMMAND_NAMES = [
   'info', 'utility', 'math', 'text', 'community-tools', 'economy',
 ].sort();
 
-const EXPECTED_PREFIX_COMMAND_COUNT = 1052;
+const EXPECTED_PREFIX_COMMAND_COUNT = 2000;
 
 const client = {
   ws: { ping: 38 },
@@ -69,12 +69,19 @@ test('loads all prefix modules with required metadata and unique names', async (
   const expectedExtra = ["created","joined","roles","permissions","membercount","servericon","serverbanner","channelinfo","roleinfo","boosts","uptimeseconds","latency","choose","coinflip","dice"];
   for (const name of expectedExtra) assert.ok(client.prefixCommands.has(name), `prefix command +${name} is loaded`);
   const aiNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('ai-'));
-  assert.equal(aiNames.length, 600);
-  assert.equal(new Set(aiNames).size, 600);
+  assert.equal(aiNames.length, 1546);
+  assert.equal(new Set(aiNames).size, 1546);
   assert.ok(client.prefixCommands.has('ai-assistant-help'));
   assert.ok(client.prefixCommands.has('ai-study-explain'));
   assert.ok(client.prefixCommands.has('ai-blox-fruits-plan'));
   assert.ok(client.prefixCommands.has('ai-cybersecurity-checklist'));
+  assert.ok(client.prefixCommands.has('ai-study-study-guide'));
+  assert.ok(client.prefixCommands.has('ai-mathematics-worked-example'));
+  assert.ok(client.prefixCommands.has('ai-cybersecurity-risk-assessment'));
+  assert.ok(client.prefixCommands.has('ai-assistant-prompt-builder'));
+  assert.ok(client.prefixCommands.has('ai-assistant-cover-letter-outline'));
+  assert.ok(client.prefixCommands.has('command-count'));
+  assert.ok(client.prefixCommands.has('command-search'));
   const automodNames = [...client.prefixCommands.keys()].filter((name) => name.startsWith('am-'));
   assert.equal(automodNames.length, 100);
   assert.equal(new Set(automodNames).size, 100);

@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { createEconomyStore } from '../src/features/economy.js';
 
 function setup() {
-  const database = new Database(':memory:');
-  database.pragma('foreign_keys = ON');
+  const database = new DatabaseSync(':memory:');
+  database.exec('PRAGMA foreign_keys = ON;');
   const store = createEconomyStore(database);
   return { database, store };
 }
