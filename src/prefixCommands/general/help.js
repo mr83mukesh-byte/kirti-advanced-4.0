@@ -1,4 +1,5 @@
 import { EmbedBuilder } from 'discord.js';
+import { createTextPages, sendPaginatedMessage } from '../../utils/pagination.js';
 
 export const name = 'help';
 export const description = 'Show available prefix commands, grouped by category with pagination.';
@@ -27,12 +28,9 @@ export async function execute(message, args, client) {
     const totalPages = Math.max(1, Math.ceil(categoryCommands.length / pageSize));
     const page = hasPage ? possiblePage : 1;
     if (page > totalPages) return message.reply(`That category has ${totalPages} page(s). Use +help ${requestedCategory} ${totalPages}.`);
-    const pageCommands = categoryCommands.slice((page - 1) * pageSize, page * pageSize);
-    const embed = new EmbedBuilder().setColor(0x5865f2)
-      .setTitle(`${requestedCategory.replace(/\\b\\w/g, (letter) => letter.toUpperCase())} commands`)
-      .setDescription(pageCommands.map((command) => `**+${command.name}** — ${command.description}`).join('\\n'))
-      .setFooter({ text: `Page ${page}/${totalPages} · ${categoryCommands.length} commands · Use +help ${requestedCategory} <page>` });
-    await message.reply({ embeds: [embed] });
+    const lines = categoryCommands.map((command) => `**+${command.name}** — ${command.description}`);
+    const pages = createTextPages(`${requestedCategory.replace(/\b\w/g, (letter) => letter.toUpperCase())} commands`, lines, { pageSize });
+    await sendPaginatedMessage(message, pages, { startPage: page - 1 });
     return;
   }
 

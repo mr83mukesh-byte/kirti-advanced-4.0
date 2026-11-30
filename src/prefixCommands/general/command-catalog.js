@@ -1,5 +1,7 @@
 export const name = 'command-catalog';
 export const description = 'Module for searching and counting the complete KIRTI prefix command catalog.';
+import { createTextPages, sendPaginatedMessage } from '../../utils/pagination.js';
+
 export const category = 'General';
 
 export const commands = [
@@ -23,11 +25,10 @@ export const commands = [
         .filter((command) => command.name.includes(query)
           || command.description.toLowerCase().includes(query)
           || command.category.toLowerCase().includes(query))
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .slice(0, 12);
+        .sort((left, right) => left.name.localeCompare(right.name));
       if (!matches.length) return message.reply(`No commands found for "${query}".`);
       const lines = matches.map((command) => `**+${command.name}** · ${command.category} — ${command.description}`);
-      await message.reply(`**Command search: ${query}**\n${lines.join('\n')}\n\nShowing up to 12 matches. Use +help <category> <page> for more.`);
+      await sendPaginatedMessage(message, createTextPages('Command search: ' + query, lines, { pageSize: 8 }));
     },
   },
 ];

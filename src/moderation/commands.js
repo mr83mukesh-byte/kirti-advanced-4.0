@@ -1,6 +1,7 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { warningStore } from '../database/warnings.js';
 import { emitLog } from '../logging/service.js';
+import { createTextPages, sendPaginatedInteraction, sendPaginatedMessage } from '../utils/pagination.js';
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const DURATION = /^(\d{1,5})(s|m|h|d)$/i;
@@ -165,8 +166,7 @@ async function perform(action, ctx, client, input) {
     case 'warnings': {
       const rows = warningStore.list(guild.id, targetId);
       if (!rows.length) return `<@${targetId}> has no recorded warnings.`;
-      const listing = rows.map((row) => `#${row.id} • <t:${Math.floor(Date.parse(row.created_at) / 1000)}:d> • moderator <@${row.moderator_id}> • ${row.reason}`).join('\n');
-      return `Warnings for <@${targetId}> (up to 50, newest first):\n${listing}`.slice(0, 1900);
+      return rows.map((row) => `#${row.id} • <t:${Math.floor(Date.parse(row.created_at) / 1000)}:d> • moderator <@${row.moderator_id}> • ${row.reason}`);
     }
     case 'warnremove': {
       const warningId = Number(input.warningId);
@@ -202,7 +202,8 @@ export async function executeModeration(action, interaction, client, input) {
   try {
     await interaction.deferReply({ ephemeral: true });
     const result = await perform(action, interaction, client, input);
-    await interaction.editReply({ content: result });
+    if (Array.isArray(result)) await sendPaginatedInteraction(interaction, createTextPages('Warnings for ' + input.member.username, result, { pageSize: 5 }), { ephemeral: true });
+    else await interaction.editReply({ content: result });
   } catch (error) {
     if (!error.userFacing) console.error(`[KIRTI] Moderation action ${action} failed:`, error);
     const message = error.userFacing ? error.message : 'The moderation action failed. Check my permissions, role position, and the target, then try again.';
@@ -215,7 +216,8 @@ export async function executePrefixModeration(action, message, args, client) {
   try {
     const input = parsePrefixInput(action, args);
     const result = await perform(action, message, client, input);
-    await message.reply(result);
+    if (Array.isArray(result)) await sendPaginatedMessage(message, createTextPages('Warnings for ' + (message.mentions.users.first()?.username ?? 'member'), result, { pageSize: 5 }));
+    else await message.reply(result);
   } catch (error) {
     if (!error.userFacing) console.error(`[KIRTI] Prefix moderation action ${action} failed:`, error);
     await message.reply(error.userFacing ? error.message : 'The moderation action failed. Check my permissions, role position, and the target, then try again.').catch(() => {});

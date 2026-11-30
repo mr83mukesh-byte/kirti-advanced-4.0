@@ -1,5 +1,6 @@
 import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { antiNukeStore } from '../../database/antiNuke.js';
+import { createTextPages, sendPaginatedInteraction } from '../../utils/pagination.js';
 
 export const category = 'Moderation';
 export const userPermissions = [PermissionFlagsBits.ManageGuild];
@@ -68,7 +69,8 @@ export async function execute(interaction) {
     }
     if (action === 'trust-list') {
       const ids = antiNukeStore.listTrusted(interaction.guild.id);
-      return interaction.reply({ content: ids.length ? ids.map((id) => '<@' + id + '> — ' + id).join('\n').slice(0, 1900) : 'No trusted users configured.', ephemeral: true });
+      if (!ids.length) return interaction.reply({ content: 'No trusted users configured.', ephemeral: true });
+      return sendPaginatedInteraction(interaction, createTextPages('Anti-Nuke trusted users', ids.map((id) => '<@' + id + '> — ' + id), { pageSize: 10 }), { ephemeral: true });
     }
   } catch (error) {
     console.error('[KIRTI] Anti-Nuke command failed:', error);

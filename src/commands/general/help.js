@@ -1,4 +1,5 @@
 import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { sendPaginatedInteraction } from '../../utils/pagination.js';
 
 export const category = 'General';
 export const data = new SlashCommandBuilder().setName('help').setDescription('Show slash commands and their available actions.');
@@ -35,9 +36,6 @@ export async function execute(interaction, client) {
     grouped.get(categoryName).push(...lines);
   }
 
-  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('KIRTI Slash Command Help')
-    .setDescription('Browse the available slash actions. Use the command name and choose an action from Discord’s menu.')
-    .setFooter({ text: commands.length + ' top-level commands · ' + actionCount + ' slash actions' });
   const fields = [];
   for (const [categoryName, lines] of grouped) {
     let chunk = [];
@@ -56,7 +54,16 @@ export async function execute(interaction, client) {
     }
     if (chunk.length) fields.push({ name: part === 1 ? categoryName : categoryName + ' (continued)', value: chunk.join('\n'), inline: false });
   }
-  if (!fields.length) embed.setDescription('No slash commands are currently loaded.');
-  embed.addFields(fields.slice(0, 25));
-  await interaction.reply({ embeds: [embed], ephemeral: true });
+  const groups = [];
+  for (let index = 0; index < fields.length; index += 5) groups.push(fields.slice(index, index + 5));
+  if (!groups.length) groups.push([]);
+  const embeds = groups.map((group) => {
+    const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('KIRTI Slash Command Help')
+      .setDescription('Browse the available slash actions. Use the command name and choose an action from Discord’s menu.')
+      .setFooter({ text: commands.length + ' top-level commands · ' + actionCount + ' slash actions' });
+    if (group.length) embed.addFields(group);
+    else embed.setDescription('No slash commands are currently loaded.');
+    return embed;
+  });
+  await sendPaginatedInteraction(interaction, embeds, { ephemeral: true });
 }

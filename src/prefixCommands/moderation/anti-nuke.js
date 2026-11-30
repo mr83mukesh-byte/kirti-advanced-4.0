@@ -1,5 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { antiNukeStore } from '../../database/antiNuke.js';
+import { createTextPages, sendPaginatedMessage } from '../../utils/pagination.js';
 
 export const name = 'anti-nuke';
 export const description = 'Configure audit-log Anti-Nuke monitoring and trusted users.';
@@ -68,7 +69,8 @@ export async function execute(message, args) {
     }
     if (action === 'trust-list') {
       const ids = antiNukeStore.listTrusted(message.guild.id);
-      return message.reply(ids.length ? ids.map((id) => '<@' + id + '> — ' + id).join('\n').slice(0, 1900) : 'No trusted users configured.');
+      if (!ids.length) return message.reply('No trusted users configured.');
+      return sendPaginatedMessage(message, createTextPages('Anti-Nuke trusted users', ids.map((id) => '<@' + id + '> — ' + id), { pageSize: 10 }));
     }
     return message.reply('Usage: +anti-nuke status|enable|disable|config <threshold 2-10> <window 5-120> <timeout 0-60>|alert-channel <channel-id>|trust-add <user-id>|trust-remove <user-id>|trust-list');
   } catch (error) {

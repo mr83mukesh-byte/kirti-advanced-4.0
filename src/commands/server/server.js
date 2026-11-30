@@ -2,6 +2,7 @@ import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.j
 import { serverFeatureStore } from '../../database/serverFeatures.js';
 import { canSelfAssign, createReactionRolePanel } from '../../features/serverManagement.js';
 import { assertRoleIsManageable } from '../../roles/management.js';
+import { createTextPages, sendPaginatedInteraction } from '../../utils/pagination.js';
 
 export const category = 'Server';
 export const data = new SlashCommandBuilder()
@@ -81,7 +82,8 @@ export async function execute(interaction) {
     }
     if (action === 'custom-list') {
       const commands = serverFeatureStore.listCustom(interaction.guild.id);
-      return interaction.reply({ ephemeral: true, content: commands.length ? commands.map((item) => item.name).join(', ') : 'No custom commands configured.' });
+      if (!commands.length) return interaction.reply({ ephemeral: true, content: 'No custom commands configured.' });
+      return sendPaginatedInteraction(interaction, createTextPages('Custom prefix commands', commands.map((item) => item.name), { pageSize: 15 }), { ephemeral: true });
     }
     if (action === 'reaction-role') {
       requirePermission(interaction, PermissionFlagsBits.ManageRoles, 'Manage Roles');
