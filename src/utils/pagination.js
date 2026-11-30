@@ -40,11 +40,20 @@ export function createTextPages(title, lines, options = {}) {
   const pageSize = Math.max(1, Math.min(20, options.pageSize ?? 10));
   const safeLines = lines.map((line) => String(line).slice(0, 1000));
   if (!safeLines.length) safeLines.push(options.emptyText ?? 'No entries found.');
-  const pages = [];
-  for (let offset = 0; offset < safeLines.length; offset += pageSize) {
-    pages.push(new EmbedBuilder().setColor(color).setTitle(title).setDescription(safeLines.slice(offset, offset + pageSize).join('\n').slice(0, 4000)));
+  const groups = [];
+  let current = [];
+  let length = 0;
+  for (const line of safeLines) {
+    if (current.length && (current.length >= pageSize || length + line.length + 1 > 3500)) {
+      groups.push(current);
+      current = [];
+      length = 0;
+    }
+    current.push(line);
+    length += line.length + 1;
   }
-  return pages;
+  if (current.length) groups.push(current);
+  return groups.map((group) => new EmbedBuilder().setColor(color).setTitle(title).setDescription(group.join('\\n')));
 }
 
 export async function sendPaginatedMessage(message, embeds, options = {}) {
@@ -60,8 +69,10 @@ export async function sendPaginatedInteraction(interaction, embeds, options = {}
   if (!Array.isArray(embeds) || embeds.length === 0) throw new TypeError('Pagination requires at least one embed.');
   const start = Math.max(0, Math.min(embeds.length - 1, options.startPage ?? 0));
   const payload = { embeds: [embeds.length > 1 ? pageEmbed(embeds[start], start, embeds.length) : embeds[start]], ephemeral: options.ephemeral ?? true, ...(embeds.length > 1 ? { components: [controls(start, embeds.length)] } : {}) };
-  if (interaction.deferred || interaction.replied) await interaction.editReply(payload);
-  else await interaction.reply(payload);
+  if (interaction.deferred || interaction.replied) {
+    delete payload.ephemeral;
+    await interaction.editReply(payload);
+  } else await interaction.reply(payload);
   const sent = await interaction.fetchReply();
   attachCollector(sent, interaction.user.id, embeds, start);
   return sent;
