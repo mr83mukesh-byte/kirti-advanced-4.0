@@ -14,7 +14,7 @@
     "dashboard:api": "node dashboard/server/index.js",
     "start:all": "node src/start-all.js",
     "build:dashboard": "npm --workspace dashboard run build",
-    "host:coalbyte": "npm run build:dashboard && npm run start:all"
+    "host:production": "npm run build:dashboard && npm run start:all"
   },
   "dependencies": {
     "discord.js": "^14.19.3",
