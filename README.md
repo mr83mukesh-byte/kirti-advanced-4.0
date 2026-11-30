@@ -1,6 +1,6 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 20+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 1,052 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
+KIRTI is a modular Discord bot built with Node.js 22.5+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 1,052 prefix command definitions (including 100 AutoMod profiles and 300 economy commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, event logging, and a Discord OAuth2 dashboard API.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ The bot loads slash modules recursively from `src/commands`, prefix modules from
 - **Server management (Batch 12):** reaction-role buttons, autorole, custom prefix commands, configurable prefix, scheduled announcements, nickname changes, and member role updates.
 - **Leveling (Batch 13):** message XP with a cooldown, configurable XP multiplier, profiles, top-10 leaderboard, level-up messages, and role rewards.
 - **Community (Batch 14):** giveaways with automatic end and random winner, suggestion submission and staff review, polls, starboard, birthday announcements, and coinflip/dice/8-ball/choice games.
-- **Economy:** 300 distinct `+eco-*` prefix commands. Core features include wallet/bank, timed rewards, member transfers, shop/inventory, transaction history, and leaderboards. Purchases, sales, transfers, bank moves, reward claims, and activity cooldowns use SQLite transactions. The remaining themed job/farm/mine/fish/craft/gather/service/explore/quest commands currently award virtual coins through one shared 120-second activity cooldown; they do not yet simulate separate resource inventories or quest progress. Coins have no real-money value; staff grants require Manage Server.
+- **Economy:** 300 distinct `+eco-*` prefix commands. Core features include wallet/bank, timed rewards, member transfers, shop/inventory, transaction history, and leaderboards. Purchases, sales, transfers, bank moves, reward claims, and activity cooldowns use SQLite transactions. The themed job/farm/mine/fish/craft/gather/service/explore/quest commands award virtual coins through separate 120-second family cooldowns; they do not yet simulate separate resource inventories or quest progress. Coins have no real-money value; staff grants require Manage Server.
 - **Existing utilities:** help, user/server information, avatar, bot status, embeds, invite, say, and polls.
 
 ## Commands
@@ -60,6 +60,33 @@ npm run deploy:commands
 ```
 
 Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration. Do not register commands until the bot is configured and tested in a development server.
+
+## Single-container hosting (CoalByte)
+
+The repository includes a combined production start command for a single Node.js container:
+
+```sh
+npm install
+npm run host:coalbyte
+```
+
+This builds the React/Vite dashboard, starts the Discord bot, starts the Express dashboard API in the same Node process, and serves the built dashboard from the API origin. The server listens on the platform-provided `PORT` and `0.0.0.0`. The health-check endpoint is `/healthz`.
+
+Configure the CoalByte app to use Node.js 22 LTS and the start command `npm run host:coalbyte`. Set these private environment variables in the hosting panel:
+
+- `DISCORD_TOKEN`
+- `DISCORD_CLIENT_ID`
+- `DISCORD_CLIENT_SECRET`
+- `KIRTI_OWNER_ID`
+- `DASHBOARD_REDIRECT_URI=https://YOUR_PUBLIC_HOST/api/v1/auth/callback`
+- `DASHBOARD_ORIGIN=https://YOUR_PUBLIC_HOST` (origin only; no path or trailing slash)
+- `DASHBOARD_FRONTEND_URL=/`
+- `DASHBOARD_TOKEN_ENCRYPTION_KEY` (64 hexadecimal characters)
+- `NODE_ENV=production`
+
+Keep `KIRTI_DATA_DIR` on the provider's persistent disk (the default is `./data`). Never put Discord tokens, OAuth secrets, or AI keys in Vite/browser variables or commit them to Git.
+
+**Free-tier limitation:** CoalByte advertises Node.js 22, persistent NVMe storage, and a 3 GB RAM / 8 GB disk application container. However, its published renewal policy says free Discord-bot and generic app instances require renewal every 5 days. Therefore it is not uninterrupted free hosting without manual renewal. GitHub repository import is advertised; automatic redeployment on every push should be checked in the account panel.
 
 ## Dashboard
 
