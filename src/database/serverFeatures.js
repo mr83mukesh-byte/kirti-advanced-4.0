@@ -54,7 +54,7 @@ export const serverFeatureStore = Object.freeze({
   },
   saveCustom(guildId, name, response) {
     if (typeof name !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(name)) throw new TypeError('Custom command names must use 1–32 lowercase letters, numbers, _ or -.');
-    if (BUILT_IN_COMMANDS.has(name) || name.startsWith('am-') || name.startsWith('eco-')) throw new TypeError('That name is reserved for a built-in KIRTI command.');
+    if (BUILT_IN_COMMANDS.has(name) || name.startsWith('am-') || name.startsWith('eco-') || name.startsWith('ai-')) throw new TypeError('That name is reserved for a built-in KIRTI command.');
     if (typeof response !== 'string' || !response.trim() || response.length > 1800) throw new TypeError('Custom command response must be 1–1800 characters.');
     saveCustomStmt.run(guildId, name, response.trim());
   },
