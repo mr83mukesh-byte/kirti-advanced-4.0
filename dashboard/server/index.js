@@ -26,7 +26,7 @@ if (process.env.DASHBOARD_ORIGIN && new URL(process.env.DASHBOARD_ORIGIN).origin
 const dataDir = path.resolve(process.env.KIRTI_DATA_DIR || 'data');
 mkdirSync(dataDir, { recursive: true });
 const db = new DatabaseSync(path.join(dataDir, 'kirti.sqlite3'));
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 db.exec(`
   CREATE TABLE IF NOT EXISTS dashboard_sessions (
     session_hash TEXT PRIMARY KEY,
