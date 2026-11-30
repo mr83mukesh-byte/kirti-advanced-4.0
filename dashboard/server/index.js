@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, createCipheriv, createDecipheriv, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -24,9 +24,8 @@ if (process.env.DASHBOARD_ORIGIN && new URL(process.env.DASHBOARD_ORIGIN).origin
 
 const dataDir = path.resolve(process.env.KIRTI_DATA_DIR || 'data');
 mkdirSync(dataDir, { recursive: true });
-const db = new Database(path.join(dataDir, 'kirti.sqlite3'));
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const db = new DatabaseSync(path.join(dataDir, 'kirti.sqlite3'));
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 db.exec(`
   CREATE TABLE IF NOT EXISTS dashboard_sessions (
     session_hash TEXT PRIMARY KEY,
@@ -47,10 +46,22 @@ db.exec(`
   );
 `);
 
+function runInTransaction(database, callback) {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const result = callback();
+    database.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try { database.exec('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
+
 const insertState = db.prepare('INSERT INTO dashboard_oauth_states (state_hash, code_verifier, expires_at) VALUES (?, ?, ?)');
 const takeState = db.prepare('SELECT code_verifier, expires_at FROM dashboard_oauth_states WHERE state_hash = ?');
 const deleteState = db.prepare('DELETE FROM dashboard_oauth_states WHERE state_hash = ?');
-const consumeState = db.transaction((stateHash) => {
+const consumeState = (stateHash) => runInTransaction(db, () => {
   const stored = takeState.get(stateHash);
   deleteState.run(stateHash);
   return stored;
@@ -61,7 +72,7 @@ const insertSession = db.prepare(`INSERT INTO dashboard_sessions
 const findSession = db.prepare('SELECT * FROM dashboard_sessions WHERE session_hash = ? AND expires_at > ?');
 const updateTokens = db.prepare('UPDATE dashboard_sessions SET access_token = ?, refresh_token = ?, token_expires_at = ? WHERE session_hash = ?');
 const deleteSession = db.prepare('DELETE FROM dashboard_sessions WHERE session_hash = ?');
-const cleanupExpired = db.transaction((now) => {
+const cleanupExpired = (now) => runInTransaction(db, () => {
   db.prepare('DELETE FROM dashboard_oauth_states WHERE expires_at <= ?').run(now);
   db.prepare('DELETE FROM dashboard_sessions WHERE expires_at <= ?').run(now);
 });
