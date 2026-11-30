@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "deploy:commands": "node src/deploy-commands.js",
-    "test": "node --test",
+    "test": "node --test --test-concurrency=1",
     "dashboard:api": "node dashboard/server/index.js",
     "start:all": "node src/start-all.js",
     "build:dashboard": "npm --workspace dashboard run build",
