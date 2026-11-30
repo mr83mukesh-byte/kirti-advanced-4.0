@@ -74,6 +74,8 @@ export async function execute(interaction) {
     }
   } catch (error) {
     console.error('[KIRTI] Anti-Nuke command failed:', error);
-    return interaction.reply({ content: error instanceof RangeError || error instanceof TypeError ? error.message : 'Could not update Anti-Nuke settings.', ephemeral: true });
+    const response = { content: error instanceof RangeError || error instanceof TypeError ? error.message : 'Could not update Anti-Nuke settings.', ephemeral: true };
+    if (interaction.deferred || interaction.replied) return interaction.followUp(response);
+    return interaction.reply(response);
   }
 }
