@@ -1,5 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { executeRoleAction, resolveActorMember } from '../../roles/management.js';
+import { createTextPages, sendPaginatedMessage } from '../../utils/pagination.js';
 
 export const name = 'role';
 export const description = 'Manage roles. Usage: +role create|delete|edit|add|remove|info|list';
@@ -58,6 +59,7 @@ export async function execute(message, args) {
 
     const actor = await resolveActorMember(message.guild, message.author);
     const result = await executeRoleAction(action, { guild: message.guild, actor, botMember: message.guild.members.me }, input);
+    if (Array.isArray(result)) return sendPaginatedMessage(message, createTextPages('Server roles', result, { pageSize: 10 }));
     return message.reply({ content: result, allowedMentions: { parse: [] } });
   } catch (error) {
     if (!error?.userFacing) console.error('[KIRTI] Prefix role command failed:', error);
