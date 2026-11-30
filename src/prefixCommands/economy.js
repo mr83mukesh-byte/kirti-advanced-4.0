@@ -24,7 +24,7 @@ async function run(name,message,args){
  if(a==='history')return reply(message,'**Recent transactions**\n'+(store.history(g,u).map(x=>'- '+x.action+': '+(x.amount>=0?'+':'')+fmt(x.amount)+' — '+x.note).join('\n')||'No transactions.'));
  if(a==='streak')return reply(message,'Daily streak: **'+r.daily_streak+'**. Use +eco-daily.');
  const h=[...name].reduce((x,c)=>(x*31+c.charCodeAt(0))>>>0,11),earned=randomInt(15+h%30,46+h%80);
- const result=store.activity(g,u,name,earned,120_000,'shared-activity');
+ const result=store.activity(g,u,name,earned,120_000,'activity-'+family(name).toLowerCase());
  if(!result.ok)return reply(message,'Try again in **'+waitText(result.left)+'**.');
  return reply(message,'You completed **'+a.replaceAll('-',' ')+'** and earned **'+fmt(earned)+'** virtual coins.');
 }
