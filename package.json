@@ -11,11 +11,17 @@
     "start": "node src/index.js",
     "deploy:commands": "node src/deploy-commands.js",
     "test": "node --test",
-    "dashboard:api": "node dashboard/server/index.js"
+    "dashboard:api": "node dashboard/server/index.js",
+    "start:all": "node src/start-all.js",
+    "build:dashboard": "npm --workspace dashboard run build",
+    "host:coalbyte": "npm run build:dashboard && npm run start:all"
   },
   "dependencies": {
     "discord.js": "^14.19.3",
     "dotenv": "^16.4.7",
     "express": "^5.1.0"
-  }
+  },
+  "workspaces": [
+    "dashboard"
+  ]
 }
