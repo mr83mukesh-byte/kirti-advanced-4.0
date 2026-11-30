@@ -129,7 +129,7 @@ export async function executeRoleAction(action, { guild, actor, botMember }, inp
     if (!guild.roles?.cache) fail('Could not access this server’s roles.');
     const roles = [...guild.roles.cache.values()].sort((left, right) => right.position - left.position)
       .map((role) => `• ${role.name} — ID: ${role.id}${role.managed ? ' (managed)' : ''}`);
-    return (roles.join('\n') || 'No roles found.').slice(0, 1900);
+    return roles.length ? roles : ['No roles found.'];
   }
 
   const role = await resolveRole(guild, input.role);
