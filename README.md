@@ -1,6 +1,6 @@
 # KIRTI
 
-KIRTI is a modular Discord bot built with Node.js 22.5+, discord.js v14, and SQLite. It includes 43 slash command definitions (155+ slash actions including subcommands) and 2,000 unique prefix command definitions (including 100 AutoMod profiles, 300 economy commands, and 1,546 AI assistant commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, and event logging.
+KIRTI is a modular Discord bot built with Node.js 22.5+, discord.js v14, and SQLite. It includes 45 global slash command definitions (159+ slash actions including subcommands) and 2,000 unique prefix command definitions (including 100 AutoMod profiles, 300 economy commands, and 1,546 AI assistant commands), moderation and security filters, private support tickets, server-management tools, XP leveling, community features, welcome/goodbye messages, and event logging.
 
 ## Requirements
 
@@ -59,7 +59,7 @@ See the command modules for all subcommands and options. Slash and prefix comman
 npm run deploy:commands
 ```
 
-Set `DISCORD_GUILD_ID` for guild-scoped development registration. Without it, the script updates the global application command set. The deployment script protects against accidental empty command registration. Do not register commands until the bot is configured and tested in a development server.
+Slash registration is global only: the deploy script always uses the application-command endpoint and does not read `DISCORD_GUILD_ID`. Global command updates can take time to appear. The deployment script protects against accidental empty command registration.
 
 ## Single-server hosting (Oracle Cloud Infrastructure)
 
@@ -108,11 +108,11 @@ GitHub Actions runs the Node test suite on pushes and pull requests. A successfu
 ## Command totals
 
 - Prefix command definitions: **2,000**
-- Top-level slash command definitions: **43**
-- Slash actions including subcommands: **155+**
-- Total loaded top-level command definitions: **2,043**
+- Top-level global slash command definitions: **45**
+- Slash actions including subcommands: **159+**
+- Total loaded top-level command definitions: **2,045**
 
-These are 2,000 distinct prefix command names with unique task descriptions and no duplicate aliases counted. They are not 2,000 separate feature engines: the 1,546 AI tasks share one provider-backed handler.
+These are 2,000 distinct prefix command names with unique task descriptions and no duplicate aliases counted. They are not 2,000 separate feature engines: the 1,546 AI tasks share one provider-backed handler. The 1,546 AI tasks are available through the searchable `/ai` command using category and task autocomplete; they are not individually registered slash commands.
 
 ## AI Assistant (1,546 prefix commands)
 
@@ -130,3 +130,12 @@ Examples:
 Set `AI_API_KEY` and `AI_MODEL` in the bot's private environment. Optionally set `AI_API_URL` to an OpenAI-compatible API base URL (default: `https://api.openai.com/v1`). Restart KIRTI after changing environment variables. Never commit real API keys.
 
 The commands call the configured provider; they are not 1,546 separate AI models. AI requests require a configured provider and may incur provider charges. Prompts and responses are not stored by KIRTI. The configured provider processes the submitted prompt, so users should not send passwords, tokens, or sensitive personal information. Requests are limited to 1,600 input characters, 800 output tokens, and one request per user every 8 seconds. These commands are prefix commands, not 1,546 Discord slash commands.
+
+
+## Searchable slash command catalog
+
+- `/ai` exposes the 1,546 AI task catalog across 30 categories through domain and task autocomplete. It uses the existing AI provider configuration and 8-second per-user cooldown.
+- `/command search` searches prefix commands and slash actions by name, description, or category.
+- `/command info` shows the selected command's category, type, and description.
+- `/command count` reports the loaded prefix and slash catalog totals.
+- The global deployment script registers all top-level slash commands globally. Discord limits an application to 100 top-level chat-input commands; nested actions and autocomplete are used instead of attempting thousands of top-level registrations.

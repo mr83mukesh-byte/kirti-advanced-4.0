@@ -21,6 +21,20 @@ export async function execute(client, interaction) {
     await handleGiveawayButton(interaction);
     return;
   }
+  if (interaction.isAutocomplete()) {
+    const autocompleteCommand = client.commands?.get(interaction.commandName);
+    if (typeof autocompleteCommand?.autocomplete !== 'function') {
+      await interaction.respond([]);
+      return;
+    }
+    try {
+      await autocompleteCommand.autocomplete(interaction, client);
+    } catch (error) {
+      console.error('[KIRTI] Autocomplete /' + interaction.commandName + ' failed:', error);
+      if (!interaction.responded) await interaction.respond([]);
+    }
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
   const command = client.commands?.get(interaction.commandName);
   if (!command) {

@@ -11,7 +11,7 @@ const EXPECTED_COMMAND_NAMES = [
   'kick', 'level', 'logging', 'ping', 'poll', 'profile', 'purge', 'role', 'say', 'security',
   'server', 'serverinfo', 'slowmode', 'starboard', 'suggestion', 'ticket', 'timeout', 'unban', 'untimeout', 'uptime',
   'userid', 'userinfo', 'warn', 'warnings', 'warnremove', 'welcome',
-  'info', 'utility', 'math', 'text', 'community-tools', 'economy',
+  'info', 'utility', 'math', 'text', 'community-tools', 'economy', 'ai', 'command',
 ].sort();
 
 const EXPECTED_PREFIX_COMMAND_COUNT = 2000;
@@ -50,8 +50,13 @@ test('serializes the complete slash deployment payload without deploying it', as
     return total + 1;
   }, 0);
   assert.ok(payload.length <= 100, 'Discord top-level chat-input command limit is respected');
-  assert.ok(actionCount >= 155, `Expected at least 155 slash actions, received ${actionCount}`);
+  assert.ok(actionCount >= 159, `Expected at least 155 slash actions, received ${actionCount}`);
   const byName = new Map(payload.map((command) => [command.name, command]));
+  assert.ok(byName.has('ai'), '/ai provides the searchable AI task interface');
+  assert.ok(byName.has('command'), '/command provides the universal command catalog');
+  assert.deepEqual(byName.get('command').options.map((option) => option.name), ['search', 'info', 'count']);
+  assert.equal(byName.get('ai').options.find((option) => option.name === 'domain').autocomplete, true);
+  assert.equal(byName.get('ai').options.find((option) => option.name === 'task').autocomplete, true);
   for (const [name, expected] of Object.entries({
     math: ['add', 'subtract', 'multiply', 'divide', 'power', 'remainder', 'percentage', 'average', 'minimum', 'maximum', 'round', 'square-root', 'absolute', 'factorial'],
     text: ['uppercase', 'lowercase', 'titlecase', 'reverse', 'trim', 'word-count', 'character-count', 'line-count', 'deduplicate-lines', 'sort-lines', 'replace', 'slug', 'word-frequency'],
